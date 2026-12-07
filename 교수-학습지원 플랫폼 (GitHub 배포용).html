@@ -1,0 +1,3859 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>교수-학습지원 플랫폼 | Gemini Edu-Support</title>
+
+  <!-- Tailwind CSS (v3 CDN) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Fonts: Inter & Noto Sans KR -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- PDF.js for reading PDF pages & rendering thumbnails -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+
+  <!-- pdf-lib for slicing exact PDF pages (from ~ to) without losing layout/figures -->
+  <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+
+  <!-- JSZip for unpacking shared Gemini skill packages (.skill, .zip) and .docx/.hwpx files -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+
+  <!-- docx.js for generating real .docx Word documents -->
+  <script src="https://unpkg.com/docx@8.5.0/build/index.umd.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Noto Sans KR"', 'Inter', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    body {
+      font-family: 'Noto Sans KR', 'Inter', sans-serif;
+      background-color: #f8fafc;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+    .markdown-preview h1 { font-size: 1.4rem; font-weight: 700; margin-top: 1.25rem; margin-bottom: 0.5rem; color: #0f172a; }
+    .markdown-preview h2 { font-size: 1.15rem; font-weight: 700; margin-top: 1rem; margin-bottom: 0.4rem; color: #1e293b; border-bottom: 1px solid #e2e8f0; padding-bottom: 0.25rem; }
+    .markdown-preview h3 { font-size: 1rem; font-weight: 600; margin-top: 0.85rem; margin-bottom: 0.3rem; color: #334155; }
+    .markdown-preview p { margin-bottom: 0.6rem; line-height: 1.65; color: #334155; }
+    .markdown-preview ul, .markdown-preview ol { margin-left: 1.25rem; margin-bottom: 0.75rem; line-height: 1.65; }
+    .markdown-preview ul { list-style-type: disc; }
+    .markdown-preview ol { list-style-type: decimal; }
+    .markdown-preview li { margin-bottom: 0.25rem; }
+    .markdown-preview strong { color: #0f172a; font-weight: 600; }
+    .markdown-preview hr { border: 0; border-top: 1px solid #e2e8f0; margin: 1rem 0; }
+    .markdown-preview blockquote { border-left: 3px solid #6366f1; padding-left: 0.85rem; color: #475569; background: #f8fafc; padding-top: 0.4rem; padding-bottom: 0.4rem; margin: 0.75rem 0; border-radius: 0 0.375rem 0.375rem 0; }
+    .markdown-preview table { width: 100%; border-collapse: collapse; margin: 0.85rem 0; font-size: 0.82rem; }
+    .markdown-preview th, .markdown-preview td { border: 1px solid #cbd5e1; padding: 0.45rem 0.65rem; text-align: left; vertical-align: top; }
+    .markdown-preview th { background-color: #eef2ff; color: #1e293b; font-weight: 700; }
+    .markdown-preview tr:nth-child(even) td { background-color: #f8fafc; }
+  </style>
+</head>
+<body class="text-slate-800 antialiased min-h-screen flex flex-col">
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none"></div>
+
+  <!-- Top Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm shrink-0">
+          <i data-lucide="book-open-check" class="w-5 h-5"></i>
+        </div>
+        <div class="truncate">
+          <h1 class="text-base sm:text-lg font-bold text-slate-900 truncate">교수-학습지원 플랫폼</h1>
+          <p class="text-xs text-slate-500 hidden sm:block">크롬 프로필 · Google Drive · Gemini AI 연계 워크플로우</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+        <div id="drive-status-badge" class="hidden md:flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-100 text-slate-600 text-xs font-medium border border-slate-200">
+          <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+          <span id="drive-badge-text">크롬 프로필 연동 준비</span>
+        </div>
+        <button onclick="openGeminiApiModal()" id="btn-gemini-api-status" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs sm:text-sm font-semibold transition cursor-pointer" title="Gemini API 키 입력 및 저장">
+          <span id="gemini-api-dot" class="w-2 h-2 rounded-full bg-amber-500"></span>
+          <span id="gemini-api-btn-text">Gemini API 키 설정</span>
+        </button>
+        <button onclick="loadSampleData()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs sm:text-sm font-semibold transition cursor-pointer">
+          <i data-lucide="sparkles" class="w-4 h-4"></i>
+          <span>샘플 데이터 체험</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Stepper & Live Filename Preview Bar -->
+  <div class="bg-white border-b border-slate-200 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+      <nav class="flex items-center gap-1.5 sm:gap-2 overflow-x-auto pb-1 lg:pb-0" aria-label="작업 단계">
+        <button id="tab-step-1" onclick="switchStep(1)" class="step-tab flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition whitespace-nowrap bg-indigo-600 text-white shadow-sm cursor-pointer">
+          <span class="w-5 h-5 rounded-full bg-white/20 flex items-center justify-center text-xs">1</span>
+          <span>드라이브 · 교과서 설정</span>
+        </button>
+        <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400 shrink-0"></i>
+        <button id="tab-step-2" onclick="switchStep(2)" class="step-tab flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition whitespace-nowrap bg-slate-100 text-slate-600 hover:bg-slate-200 cursor-pointer">
+          <span class="w-5 h-5 rounded-full bg-slate-200 text-slate-700 flex items-center justify-center text-xs">2</span>
+          <span>오류 점검 (필수)</span>
+          <span id="step2-done-badge" class="hidden px-1.5 py-0.5 rounded-md bg-emerald-100 text-emerald-700 text-[10px] font-bold">확정됨</span>
+        </button>
+        <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400 shrink-0"></i>
+        <button id="tab-step-3" onclick="switchStep(3)" class="step-tab flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition whitespace-nowrap bg-slate-100 text-slate-400 cursor-pointer">
+          <span class="w-5 h-5 rounded-full bg-slate-200 text-slate-500 flex items-center justify-center text-xs">3</span>
+          <span>드라이브 스킬 선택 · 자료생성</span>
+          <i id="step3-lock-icon" data-lucide="lock" class="w-3.5 h-3.5"></i>
+        </button>
+      </nav>
+
+      <div class="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs">
+        <i data-lucide="file-text" class="w-4 h-4 text-indigo-500 shrink-0"></i>
+        <span class="text-slate-500 shrink-0">파일명 기준:</span>
+        <code id="live-filename-preview" class="font-mono font-semibold text-indigo-700 truncate">과목명_제목(10자이내)_1_5_[유형].docx</code>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+    <!-- ========================================================= -->
+    <!-- STEP 1: Google Drive Folder ID & Textbook/Curriculum Setup -->
+    <!-- ========================================================= -->
+    <section id="panel-step-1" class="space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+        <!-- Left Column: Drive & Metadata Configuration -->
+        <div class="lg:col-span-5 space-y-6">
+          <!-- Card 1: Chrome Profile & Google Drive Textbook Folder -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm space-y-4">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2.5">
+                <div class="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
+                  <i data-lucide="folder-sync" class="w-4 h-4"></i>
+                </div>
+                <h2 class="text-base font-bold text-slate-900">1. 구글 드라이브 교과서 폴더</h2>
+              </div>
+              <button onclick="toggleDriveConfig()" class="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-blue-50 hover:bg-blue-100 text-blue-700 transition cursor-pointer">
+                <i data-lucide="settings-2" class="w-3 h-3"></i>
+                <span>연동 설정</span>
+              </button>
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between mb-1.5">
+                <label for="drive-folder-id" class="block text-xs font-semibold text-slate-700">Google Drive 교과서 폴더 링크(URL) 또는 폴더 ID</label>
+                <span id="drive-folder-lock-badge" class="hidden px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-semibold">고정됨</span>
+              </div>
+              <div class="flex gap-2">
+                <input id="drive-folder-id" type="text" placeholder="교과서 폴더 링크(https://drive.google.com/...) 또는 ID" oninput="handleDriveInputPreview()" class="flex-1 rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" />
+                <button id="btn-change-drive-folder" onclick="toggleDriveFolderEdit()" class="px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold transition shrink-0 cursor-pointer">저장</button>
+              </div>
+              <p id="parsed-folder-id-hint" class="hidden mt-1.5 text-[11px] text-emerald-700 font-medium"></p>
+
+              <div class="mt-3 flex flex-wrap gap-2">
+                <button onclick="fetchDriveFolderFiles()" id="btn-fetch-drive" class="flex-1 inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm transition cursor-pointer">
+                  <i data-lucide="cloud-download" class="w-4 h-4"></i>
+                  <span>교과서 폴더 파일 불러오기</span>
+                </button>
+                <a id="btn-open-drive-folder" href="https://drive.google.com/drive/my-drive" target="_blank" rel="noopener noreferrer" onclick="return handleOpenDriveFolderClick(event)" class="inline-flex items-center justify-center gap-1 px-3 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition cursor-pointer" title="새 탭에서 구글 드라이브 폴더 열기">
+                  <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+                  <span>폴더 열기</span>
+                </a>
+              </div>
+            </div>
+
+            <!-- Collapsible Drive Connection Settings -->
+            <div id="drive-config-panel" class="hidden rounded-xl bg-slate-50 border border-slate-200 p-4 space-y-3">
+              <div class="flex items-start gap-2 text-[11px] text-slate-600 bg-amber-50 border border-amber-200 rounded-lg p-2.5 leading-relaxed">
+                <i data-lucide="info" class="w-4 h-4 text-amber-600 shrink-0 mt-0.5"></i>
+                <div>
+                  <strong class="text-amber-900">Apps Script v4 연동 안내</strong><br />
+                  구글 드라이브의 교과서·교육과정 PDF, 대용량 PDF(50MB+) 스트리밍, 그리고 <strong>제미나이 스킬 공유 파일(.skill/.zip/.docx/Google 문서)</strong> 및 바로가기 파일을 깨짐 없이 지원합니다.
+                </div>
+              </div>
+
+              <div class="space-y-1.5">
+                <div class="flex items-center justify-between gap-2">
+                  <label for="drive-gas-url" class="text-xs font-bold text-slate-800">방법 1 (권장·비공개 폴더/대용량 PDF): Apps Script 웹 앱 URL</label>
+                  <button onclick="copyGasBridgeCode()" class="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-indigo-100 hover:bg-indigo-200 text-indigo-700 text-[11px] font-bold transition cursor-pointer">
+                    <i data-lucide="copy" class="w-3 h-3"></i>
+                    <span>GAS v4 코드 복사</span>
+                  </button>
+                </div>
+                <input id="drive-gas-url" type="text" placeholder="https://script.google.com/macros/s/.../exec" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                <p class="text-[10px] text-slate-500 leading-relaxed">
+                  1) 크롬 프로필에서 <a href="https://script.google.com" target="_blank" rel="noopener noreferrer" class="text-indigo-600 underline font-semibold">script.google.com</a> 열기 → 2) 위 <strong>GAS v4 코드 복사</strong> 후 붙여넣기 → 3) [배포] → [새 배포] 후 URL 입력
+                </p>
+              </div>
+
+              <div class="space-y-1.5 pt-2 border-t border-slate-200">
+                <label for="drive-api-key" class="block text-xs font-bold text-slate-800">방법 2 (링크 공유 폴더용): Google Drive API Key</label>
+                <input id="drive-api-key" type="password" placeholder="AIzaSy... (폴더가 '링크가 있는 모든 사용자 뷰어'일 때)" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+
+              <div class="flex justify-end gap-2 pt-1">
+                <button onclick="toggleDriveConfig()" class="px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-600 text-xs font-semibold hover:bg-slate-100 cursor-pointer">닫기</button>
+                <button onclick="saveDriveAuthSettings()" class="px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer">연동 설정 저장</button>
+              </div>
+            </div>
+
+            <!-- Large File (>50MB) Friendly Resolution Helper Panel -->
+            <div id="drive-large-file-help" class="hidden rounded-xl bg-amber-50 border border-amber-200 p-3.5 space-y-2.5 text-xs">
+              <div class="flex items-start justify-between gap-2">
+                <div class="flex items-start gap-2">
+                  <i data-lucide="alert-triangle" class="w-4 h-4 text-amber-600 shrink-0 mt-0.5"></i>
+                  <div>
+                    <p class="font-bold text-amber-900">대용량 PDF (50MB 초과) 불러오기 안내</p>
+                    <p id="drive-large-file-name" class="text-[11px] text-amber-800 mt-0.5 leading-relaxed"></p>
+                  </div>
+                </div>
+                <button onclick="document.getElementById('drive-large-file-help').classList.add('hidden')" class="text-amber-600 hover:text-amber-900 cursor-pointer" title="닫기">
+                  <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+              </div>
+              <div class="space-y-1.5 text-[11px] text-amber-900 bg-white/80 rounded-lg p-2.5 border border-amber-200/70">
+                <p><strong>방법 A (가장 빠름 · 용량 제한 없음):</strong> 아래 버튼으로 드라이브에서 PDF를 한 번 내려받은 뒤, 오른쪽 <strong>[교과서 PDF 불러오기]</strong>로 선택하면 100MB 이상 PDF도 지정 페이지만 즉시 추출됩니다.</p>
+                <p><strong>방법 B (드라이브 직접 스트리밍):</strong> 아래 <strong>[GAS v4 코드 복사]</strong>로 Apps Script 코드를 교체하고 <em>[배포 → 배포 관리 → 새 버전]</em>으로 업데이트하면 50MB 초과 PDF도 드라이브에서 바로 읽습니다.</p>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <a id="drive-large-file-dl-link" href="#" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-bold transition">
+                  <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                  <span>드라이브에서 이 PDF 내려받기</span>
+                </a>
+                <button onclick="copyGasBridgeCode()" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold transition cursor-pointer">
+                  <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                  <span>GAS v4 코드 복사</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Drive Folder Files List (Textbook Only) -->
+            <div id="drive-files-wrapper" class="hidden space-y-2 pt-2 border-t border-slate-100">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+                  <i data-lucide="folder-open" class="w-3.5 h-3.5 text-blue-600"></i>
+                  <span>교과서 폴더 내 파일 목록</span>
+                </span>
+                <span id="drive-files-count" class="text-[11px] font-semibold text-slate-500">0개</span>
+              </div>
+              <div id="drive-files-list" class="max-h-52 overflow-y-auto space-y-1.5 pr-1"></div>
+            </div>
+          </div>
+
+          <!-- Card 2: Subject, Page Range & Manual Filename Title -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm space-y-4">
+            <div class="flex items-center gap-2.5">
+              <div class="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
+                <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
+              </div>
+              <h2 class="text-base font-bold text-slate-900">2. 과목 및 지정 페이지 설정</h2>
+            </div>
+
+            <div>
+              <label for="subject-input" class="block text-xs font-semibold text-slate-700 mb-1.5">과목명 <span class="text-rose-500">*</span></label>
+              <input id="subject-input" type="text" placeholder="예: 통합사회, 생명과학Ⅰ, 정보과학" oninput="updateFilenamePreview()" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label for="page-from" class="block text-xs font-semibold text-slate-700 mb-1.5">교과서 하단 시작 쪽 (From) <span class="text-rose-500">*</span></label>
+                <input id="page-from" type="number" min="1" value="42" oninput="updateFilenamePreview()" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+              <div>
+                <label for="page-to" class="block text-xs font-semibold text-slate-700 mb-1.5">교과서 하단 끝 쪽 (To) <span class="text-rose-500">*</span></label>
+                <input id="page-to" type="number" min="1" value="45" oninput="updateFilenamePreview()" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+            </div>
+            <div id="reslice-hint-row" class="hidden flex items-center justify-between gap-2 bg-indigo-50 border border-indigo-200 rounded-xl px-3 py-2">
+              <span class="text-[11px] text-indigo-800 font-medium">이미 불러온 교과서 PDF에서 새 범위로 바로 자를 수 있습니다.</span>
+              <button onclick="resliceLoadedTextbookByBottomRange()" class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold shrink-0 cursor-pointer">범위 다시 추출</button>
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between mb-1.5">
+                <label for="title-input" class="text-xs font-semibold text-slate-700">지정 첫 페이지 상단 제목 (직접 입력 · 파일명용, 10글자 이내) <span class="text-rose-500">*</span></label>
+                <span id="title-char-count" class="text-[11px] font-semibold text-slate-500">0 / 10자</span>
+              </div>
+              <input id="title-input" type="text" maxlength="10" placeholder="파일명에 사용할 제목을 직접 입력하세요 (예: 인권보장과헌법)" oninput="updateFilenamePreview()" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              <p class="mt-1 text-[11px] text-slate-500">입력한 제목은 <code class="font-mono text-indigo-700">.docx</code> 파일명을 만들 때 사용됩니다. (최대 10글자, 공백·특수문자 자동 제거)</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Column: Textbook Sliced PDF & Curriculum PDF Loader -->
+        <div class="lg:col-span-7 space-y-6">
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm space-y-5">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div class="flex items-center gap-2.5">
+                <div class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                  <i data-lucide="files" class="w-4 h-4"></i>
+                </div>
+                <div>
+                  <h2 class="text-base font-bold text-slate-900">교과서(지정 페이지 PDF) 및 교육과정(PDF 원본)</h2>
+                  <p class="text-xs text-slate-500">교과서 지정 페이지와 교육과정 모두 <strong>PDF 파일 그대로</strong> AI에 전달하여 분석합니다.</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- Textbook Upload Header -->
+            <div class="space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <label class="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                  <span class="w-2 h-2 rounded-full bg-indigo-500"></span>
+                  <span>과목 교과서 자료 (지정 페이지 범위)</span>
+                  <span id="textbook-pdf-active-badge" class="hidden px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700 text-[10px] font-bold">PDF 원본 활성</span>
+                </label>
+                <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold cursor-pointer transition">
+                  <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+                  <span>교과서 PDF 불러오기</span>
+                  <input type="file" accept=".pdf,.txt" class="hidden" onchange="handleFileUpload(event, 'textbook')" />
+                </label>
+              </div>
+
+              <!-- Sliced PDF Preview Card -->
+              <div id="sliced-pdf-card" class="hidden rounded-2xl border-2 border-indigo-200 bg-indigo-50/40 p-4 space-y-3">
+                <div class="flex flex-wrap items-start justify-between gap-2">
+                  <div class="space-y-0.5 min-w-0">
+                    <div class="flex items-center gap-2">
+                      <span class="px-2 py-0.5 rounded-md bg-rose-600 text-white text-[10px] font-bold">PDF 원본</span>
+                      <p id="sliced-pdf-title" class="text-xs sm:text-sm font-bold text-slate-900 truncate"></p>
+                    </div>
+                    <p id="sliced-pdf-meta" class="text-[11px] text-indigo-800 font-medium"></p>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                    <a id="btn-view-sliced-pdf" href="#" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-[11px] font-semibold transition">
+                      <i data-lucide="external-link" class="w-3 h-3"></i>
+                      <span>PDF 보기</span>
+                    </a>
+                    <button onclick="downloadSlicedPdf()" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold transition cursor-pointer">
+                      <i data-lucide="download" class="w-3 h-3"></i>
+                      <span>잘라낸 PDF 저장</span>
+                    </button>
+                    <button onclick="clearSlicedPdf()" class="p-1.5 rounded-lg bg-white border border-slate-200 hover:bg-rose-50 hover:text-rose-600 text-slate-400 transition cursor-pointer" title="PDF 원본 해제">
+                      <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Visual Page Thumbnails Strip -->
+                <div id="sliced-pdf-thumbs" class="flex gap-3 overflow-x-auto pb-2 pt-1"></div>
+
+                <!-- Manual PDF Page Adjustment Bar -->
+                <div class="pt-2 border-t border-indigo-200/70 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                  <span class="text-slate-600 font-medium">쪽수가 없는 페이지 등으로 범위가 어긋났다면 PDF 페이지 번호를 직접 조정할 수 있습니다:</span>
+                  <div class="flex items-center gap-1.5">
+                    <span class="text-slate-500">PDF</span>
+                    <input id="manual-pdf-start" type="number" min="1" class="w-16 rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-semibold text-center" />
+                    <span class="text-slate-500">~</span>
+                    <input id="manual-pdf-end" type="number" min="1" class="w-16 rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-semibold text-center" />
+                    <span class="text-slate-500">p</span>
+                    <button onclick="applyManualPdfPageRange()" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-900 text-white font-bold transition cursor-pointer">다시 자르기</button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Fallback / Reference Text Area -->
+              <div id="textbook-text-wrapper">
+                <div class="flex items-center justify-between mb-1">
+                  <span class="text-[11px] font-medium text-slate-500">텍스트 직접 입력 또는 샘플 데이터 영역 (PDF 원본이 활성화되면 PDF 원본이 우선 사용됩니다)</span>
+                </div>
+                <textarea id="textbook-content" rows="4" placeholder="드라이브나 PC에서 교과서 PDF를 불러오면 지정 페이지(From~To)만 PDF 원본 그대로 자동 추출됩니다." class="w-full rounded-xl border border-slate-300 p-3.5 text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-indigo-500 font-sans"></textarea>
+              </div>
+            </div>
+
+            <!-- Curriculum PDF Direct Loader (No forced text conversion) -->
+            <div class="space-y-3 pt-4 border-t border-slate-200">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <label class="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                  <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                  <span>과목 교육과정 (PDF 원본 그대로 사용)</span>
+                  <span id="curriculum-pdf-active-badge" class="hidden px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-bold">PDF 원본 활성</span>
+                </label>
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <button onclick="toggleCurriculumDrivePanel()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer transition shadow-sm">
+                    <i data-lucide="cloud-download" class="w-3.5 h-3.5"></i>
+                    <span>드라이브에서 불러오기</span>
+                  </button>
+                  <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold cursor-pointer transition">
+                    <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+                    <span>교육과정 PDF 불러오기</span>
+                    <input type="file" accept=".pdf,.txt" class="hidden" onchange="handleFileUpload(event, 'curriculum')" />
+                  </label>
+                </div>
+              </div>
+
+              <!-- Curriculum PDF Active Card -->
+              <div id="curriculum-pdf-card" class="hidden rounded-2xl border-2 border-emerald-200 bg-emerald-50/40 p-4 space-y-2">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="space-y-0.5 min-w-0">
+                    <div class="flex items-center gap-2">
+                      <span class="px-2 py-0.5 rounded-md bg-emerald-600 text-white text-[10px] font-bold">교육과정 PDF 원본</span>
+                      <p id="curriculum-pdf-title" class="text-xs sm:text-sm font-bold text-slate-900 truncate"></p>
+                    </div>
+                    <p id="curriculum-pdf-meta" class="text-[11px] text-emerald-800 font-medium"></p>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                    <a id="btn-view-curriculum-pdf" href="#" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-[11px] font-semibold transition">
+                      <i data-lucide="external-link" class="w-3 h-3"></i>
+                      <span>PDF 보기</span>
+                    </a>
+                    <button onclick="downloadCurriculumPdf()" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold transition cursor-pointer">
+                      <i data-lucide="download" class="w-3 h-3"></i>
+                      <span>교육과정 PDF 저장</span>
+                    </button>
+                    <button onclick="clearCurriculumPdf()" class="p-1.5 rounded-lg bg-white border border-slate-200 hover:bg-rose-50 hover:text-rose-600 text-slate-400 transition cursor-pointer" title="교육과정 PDF 해제">
+                      <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Inline Google Drive Curriculum Picker Panel -->
+              <div id="curriculum-drive-panel" class="hidden rounded-xl bg-emerald-50/60 border border-emerald-200 p-3.5 space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-xs font-bold text-emerald-900 flex items-center gap-1.5">
+                    <i data-lucide="folder-open" class="w-3.5 h-3.5 text-emerald-600"></i>
+                    <span>구글 드라이브에서 교육과정 PDF 불러오기</span>
+                    <span id="curr-folder-lock-badge" class="hidden px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-semibold">고정됨</span>
+                  </span>
+                  <button onclick="toggleCurriculumDrivePanel()" class="text-emerald-700 hover:text-emerald-950 p-1 rounded cursor-pointer" title="닫기">
+                    <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                  </button>
+                </div>
+
+                <div class="flex flex-col sm:flex-row gap-2">
+                  <input id="curriculum-drive-folder-id" type="text" placeholder="교육과정 폴더 링크(URL), 폴더 ID 또는 개별 PDF 파일 링크 붙여넣기" class="flex-1 rounded-lg border border-emerald-300 bg-white px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+                  <div class="flex gap-1.5 shrink-0">
+                    <button id="btn-change-curr-folder" onclick="toggleCurriculumFolderEdit()" class="px-3 py-2 rounded-lg bg-slate-700 hover:bg-slate-800 text-white text-xs font-semibold transition cursor-pointer">저장</button>
+                    <button onclick="fetchCurriculumDriveFiles()" id="btn-fetch-curriculum-drive" class="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition cursor-pointer flex items-center justify-center gap-1">
+                      <i data-lucide="search" class="w-3.5 h-3.5"></i>
+                      <span>드라이브 조회</span>
+                    </button>
+                  </div>
+                </div>
+                <p class="text-[11px] text-emerald-800/80">
+                  교육과정 <strong>구글 드라이브 폴더 링크</strong>를 넣으면 파일 목록이 표시되며, <strong>개별 교육과정 PDF 링크</strong>를 넣으면 즉시 PDF 원본으로 불러옵니다.
+                </p>
+
+                <div id="curriculum-drive-files-wrapper" class="hidden space-y-1.5 pt-2 border-t border-emerald-200/70">
+                  <div class="flex items-center justify-between">
+                    <span class="text-[11px] font-bold text-emerald-900">교육과정 폴더 파일 목록</span>
+                    <span id="curriculum-drive-files-count" class="text-[11px] font-semibold text-emerald-700">0개</span>
+                  </div>
+                  <div id="curriculum-drive-files-list" class="max-h-44 overflow-y-auto space-y-1.5 pr-1"></div>
+                </div>
+              </div>
+
+              <!-- Optional Curriculum Notes / Sample Text Fallback -->
+              <div id="curriculum-text-wrapper">
+                <span class="block text-[11px] font-medium text-slate-500 mb-1">추가 메모 또는 텍스트 입력 (교육과정 PDF를 불러오면 PDF 원본 파일이 그대로 사용됩니다)</span>
+                <textarea id="curriculum-content" rows="3" placeholder="교육과정 PDF 파일을 불러오시면 이 칸은 비워두셔도 PDF 파일 그대로 AI에 전달됩니다." class="w-full rounded-xl border border-slate-300 p-3 text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-indigo-500 font-sans"></textarea>
+              </div>
+            </div>
+
+            <!-- Proceed Action -->
+            <div class="pt-2 flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-slate-100">
+              <p class="text-xs text-slate-500">설정 완료 후 2단계에서 AI 교과서 오류 점검을 진행합니다.</p>
+              <button onclick="startErrorCheckFlow()" id="btn-start-error-check" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold shadow-sm transition cursor-pointer">
+                <i data-lucide="search-check" class="w-4 h-4"></i>
+                <span>지정 페이지 오류 점검 시작</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- STEP 2: Textbook Error Inspection & Human-in-the-Loop     -->
+    <!-- ========================================================= -->
+    <section id="panel-step-2" class="hidden space-y-6">
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div class="space-y-1">
+          <div class="flex items-center gap-2 flex-wrap">
+            <h2 class="text-lg font-bold text-slate-900">교과서 지정 페이지 오류 점검</h2>
+            <span id="error-check-status-pill" class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">점검 대기</span>
+            <span id="error-check-mode-pill" class="hidden px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-100 text-indigo-700">PDF 원본 분석</span>
+          </div>
+          <p class="text-xs sm:text-sm text-slate-500">
+            <strong class="text-slate-700">경미한 오탈자</strong>(평가 문제 공란 제외)와 <strong class="text-slate-700">중요한 오류</strong>(내용 설명·그림·도표·교육과정 불일치)를 구분하여 점검합니다.
+          </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="runGeminiErrorCheck()" id="btn-rerun-check" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-semibold transition cursor-pointer">
+            <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+            <span>AI 재점검</span>
+          </button>
+          <button onclick="addManualErrorRow()" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-semibold transition cursor-pointer">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            <span>항목 수동 추가</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Loading State -->
+      <div id="error-loading-state" class="hidden bg-white rounded-2xl border border-slate-200 p-12 text-center space-y-4">
+        <div class="w-12 h-12 rounded-full border-4 border-indigo-100 border-t-indigo-600 animate-spin mx-auto"></div>
+        <div class="space-y-1">
+          <h3 class="text-base font-bold text-slate-800">제미나이(Gemini)가 교과서 오류를 정밀 분석 중입니다...</h3>
+          <p id="error-loading-desc" class="text-xs text-slate-500">평가 문제의 빈칸/공란은 제외하고, 본문 오탈자와 내용·그림·도표·교육과정 일치 여부를 검토하고 있습니다.</p>
+        </div>
+      </div>
+
+      <!-- Error List Content -->
+      <div id="error-results-container" class="space-y-4">
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div class="bg-white rounded-xl border border-slate-200 p-4">
+            <p class="text-xs text-slate-500 font-medium">전체 검출 항목</p>
+            <p id="stat-total" class="text-2xl font-bold text-slate-900 mt-1">0</p>
+          </div>
+          <div class="bg-white rounded-xl border border-rose-200 p-4 bg-rose-50/30">
+            <p class="text-xs text-rose-600 font-semibold">중요한 오류 (내용·도표)</p>
+            <p id="stat-major" class="text-2xl font-bold text-rose-700 mt-1">0</p>
+          </div>
+          <div class="bg-white rounded-xl border border-amber-200 p-4 bg-amber-50/30">
+            <p class="text-xs text-amber-700 font-semibold">경미한 오탈자</p>
+            <p id="stat-minor" class="text-2xl font-bold text-amber-700 mt-1">0</p>
+          </div>
+          <div class="bg-white rounded-xl border border-emerald-200 p-4 bg-emerald-50/30">
+            <p class="text-xs text-emerald-700 font-semibold">수정 반영 확정</p>
+            <p id="stat-approved" class="text-2xl font-bold text-emerald-700 mt-1">0</p>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="p-4 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-bold text-slate-700">항목별 수정 내용 확인 (원문·수정 제안 텍스트를 직접 고칠 수 있습니다)</span>
+            <div class="flex items-center gap-2 text-xs">
+              <button onclick="setAllErrorStatus('반영')" class="text-emerald-700 hover:underline font-semibold cursor-pointer">전체 반영</button>
+              <span class="text-slate-300">|</span>
+              <button onclick="setAllErrorStatus('제외')" class="text-slate-500 hover:underline font-semibold cursor-pointer">전체 제외</button>
+            </div>
+          </div>
+
+          <div id="error-list-body" class="divide-y divide-slate-200">
+            <div class="p-10 text-center text-sm text-slate-400">
+              아직 오류 점검이 실행되지 않았습니다. 1단계에서 '지정 페이지 오류 점검 시작' 버튼을 눌러주세요.
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-indigo-950 text-white rounded-2xl p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-md">
+          <div class="space-y-1">
+            <div class="flex items-center gap-2">
+              <i data-lucide="check-circle-2" class="w-5 h-5 text-emerald-400"></i>
+              <h3 class="text-base font-bold">오류 점검 처리 확정 및 보고서(.docx) 생성</h3>
+            </div>
+            <p class="text-xs text-indigo-200">
+              저장될 파일명: <code id="error-docx-filename" class="bg-white/10 px-2 py-0.5 rounded text-emerald-300 font-mono">과목명_제목_1_5_오류.docx</code>
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center gap-3">
+            <button onclick="downloadErrorDocx()" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs sm:text-sm font-semibold transition cursor-pointer">
+              <i data-lucide="download" class="w-4 h-4"></i>
+              <span>오류 리스트 .docx 다운로드</span>
+            </button>
+            <button onclick="confirmErrorsAndProceed()" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs sm:text-sm font-bold shadow-sm transition cursor-pointer">
+              <span>수정 확정 후 스킬 선택(3단계)으로 이동</span>
+              <i data-lucide="arrow-right" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- STEP 3: Google Drive Skill Loader & Execution (Clean)     -->
+    <!-- ========================================================= -->
+    <section id="panel-step-3" class="hidden space-y-6">
+      <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="flex items-start sm:items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
+            <i data-lucide="shield-check" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h3 class="text-sm font-bold text-emerald-950">오류 점검 완료 · 구글 드라이브 스킬 실행 모드</h3>
+            <p id="step3-context-summary" class="text-xs text-emerald-800 mt-0.5">
+              확정된 오류 수정 사항과 교과서·교육과정 PDF가 선택한 스킬 실행에 자동 반영됩니다.
+            </p>
+          </div>
+        </div>
+        <button onclick="switchStep(2)" class="text-xs font-semibold text-emerald-700 hover:text-emerald-900 underline shrink-0 self-end sm:self-center cursor-pointer">
+          오류 목록 다시 보기
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- Left Column: Google Drive Skill Folder Loader & Selector -->
+        <div class="lg:col-span-5 space-y-4">
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+                <i data-lucide="folder-code" class="w-4 h-4 text-indigo-600"></i>
+                <span>구글 드라이브 스킬 불러오기</span>
+              </h2>
+              <span id="skill-folder-lock-badge" class="hidden px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-semibold">고정됨</span>
+            </div>
+
+            <!-- Drive Skill Folder Input (with Fixed Lock / Change button) -->
+            <div class="rounded-xl bg-slate-50 border border-slate-200 p-3.5 space-y-2.5">
+              <label for="skill-folder-id" class="block text-xs font-semibold text-slate-700">스킬 폴더 링크(URL), 폴더 ID 또는 스킬 공유 파일 링크</label>
+              <div class="flex gap-1.5">
+                <input id="skill-folder-id" type="text" placeholder="구글 드라이브 스킬 폴더 링크 또는 공유된 스킬 파일 링크 붙여넣기" class="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                <button id="btn-change-skill-folder" onclick="toggleSkillFolderEdit()" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold transition shrink-0 cursor-pointer">저장</button>
+              </div>
+              <button onclick="fetchDriveSkillFiles()" id="btn-fetch-skills" class="w-full inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm transition cursor-pointer">
+                <i data-lucide="cloud-download" class="w-4 h-4"></i>
+                <span>구글 드라이브 스킬 파일 불러오기</span>
+              </button>
+              <p class="text-[10px] text-slate-500 leading-relaxed">
+                제미나이 스킬 공유 파일(<code class="font-mono">.skill</code>, <code class="font-mono">.zip</code>, <code class="font-mono">.docx</code>, Google 문서, <code class="font-mono">.md</code>, <code class="font-mono">.txt</code>, <code class="font-mono">.json</code>, <code class="font-mono">.pdf</code>)을 글자 깨짐 없이 자동 해독하여 불러옵니다.
+              </p>
+            </div>
+
+            <!-- Skill Filter Input -->
+            <div id="skill-filter-box" class="hidden">
+              <input id="skill-filter-input" type="text" placeholder="불러온 스킬 목록에서 이름 검색..." oninput="renderDriveSkillsList()" class="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+
+            <!-- Drive Skills List -->
+            <div class="space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-slate-700">드라이브 스킬 목록</span>
+                <span id="drive-skills-count" class="text-[11px] font-semibold text-slate-500">0개</span>
+              </div>
+              <div id="drive-skills-list" class="max-h-60 overflow-y-auto space-y-2 pr-1"></div>
+            </div>
+
+            <!-- Selected Drive Skill Execution Panel -->
+            <div id="selected-skill-panel" class="hidden pt-3 space-y-3 border-t border-slate-200">
+              <div class="flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5">
+                    <p class="text-[11px] text-slate-500">선택된 드라이브 스킬</p>
+                    <span id="selected-skill-format-badge" class="hidden px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700 text-[10px] font-bold"></span>
+                  </div>
+                  <p id="selected-skill-name-label" class="text-xs font-bold text-indigo-700 truncate"></p>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <span class="text-[11px] text-slate-500">파일명 유형:</span>
+                  <input id="selected-skill-output-type" type="text" oninput="handleSelectedSkillOutputTypeChange(this.value)" class="w-24 rounded-lg border border-slate-300 px-2 py-1 text-xs font-bold text-indigo-700 text-center focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                </div>
+              </div>
+
+              <div id="selected-skill-pdf-badge" class="hidden rounded-xl bg-rose-50 border border-rose-200 px-3 py-2 text-[11px] text-rose-800 font-medium">
+                PDF 형식의 스킬 파일입니다. 실행 시 PDF 원본 그대로 제미나이에 전달됩니다.
+              </div>
+
+              <textarea id="skill-prompt-editor" rows="7" placeholder="드라이브에서 불러온 스킬 지침 내용이 여기에 표시됩니다." class="w-full rounded-xl border border-slate-300 p-3 text-xs leading-relaxed focus:outline-none focus:ring-2 focus:ring-indigo-500 font-sans bg-slate-50"></textarea>
+
+              <button onclick="runSelectedDriveSkill()" id="btn-run-skill" class="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-bold shadow-sm transition cursor-pointer">
+                <i data-lucide="sparkles" class="w-4 h-4"></i>
+                <span id="btn-run-skill-label">선택한 스킬 실행</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+            <h3 class="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
+              <i data-lucide="history" class="w-3.5 h-3.5 text-slate-400"></i>
+              <span>이번 세션 생성 파일 목록</span>
+            </h3>
+            <div id="generated-history-list" class="space-y-2 text-xs text-slate-500">
+              <p class="text-slate-400 py-2">생성된 파일이 여기에 표시됩니다.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Column: Generated Output Preview & Download -->
+        <div class="lg:col-span-7">
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm flex flex-col h-full min-h-[540px]">
+            <div class="p-4 sm:p-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50/70 rounded-t-2xl">
+              <div class="min-w-0">
+                <p class="text-[11px] font-semibold text-slate-500">생성 산출물 미리보기</p>
+                <p id="skill-output-filename" class="text-sm font-bold font-mono text-indigo-700 truncate">과목명_제목_1_5_[스킬유형].docx</p>
+              </div>
+              <div class="flex flex-wrap items-center gap-2 shrink-0">
+                <button onclick="copySkillOutput()" id="btn-copy-output" disabled class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-slate-300 hover:bg-slate-50 disabled:opacity-40 text-slate-700 text-xs font-semibold transition cursor-pointer">
+                  <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                  <span>복사</span>
+                </button>
+                <button onclick="downloadSkillDocx()" id="btn-download-skill-docx" disabled class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white text-xs font-bold shadow-sm transition cursor-pointer">
+                  <i data-lucide="file-down" class="w-4 h-4"></i>
+                  <span>.docx 다운로드</span>
+                </button>
+              </div>
+            </div>
+
+            <div id="skill-loading-state" class="hidden flex-1 flex flex-col items-center justify-center p-12 text-center space-y-4">
+              <div class="w-11 h-11 rounded-full border-4 border-indigo-100 border-t-indigo-600 animate-spin"></div>
+              <div class="space-y-1">
+                <h4 id="skill-loading-title" class="text-sm font-bold text-slate-800">구글 드라이브 스킬을 실행하여 문서를 작성 중입니다...</h4>
+                <p id="skill-loading-desc" class="text-xs text-slate-500">확정된 교과서 오류 수정 내역과 교과서·교육과정 PDF를 반영하고 있습니다.</p>
+              </div>
+            </div>
+
+            <div id="skill-error-banner" class="hidden m-5 rounded-2xl bg-rose-50 border border-rose-200 p-4 space-y-2.5">
+              <div class="flex items-start justify-between gap-2">
+                <div class="flex items-start gap-2">
+                  <i data-lucide="alert-circle" class="w-4 h-4 text-rose-600 shrink-0 mt-0.5"></i>
+                  <div class="space-y-1">
+                    <p class="text-xs font-bold text-rose-900">자료 생성 중 오류가 발생했습니다</p>
+                    <p id="skill-error-message" class="text-xs text-rose-800 leading-relaxed break-all"></p>
+                  </div>
+                </div>
+                <button onclick="document.getElementById('skill-error-banner').classList.add('hidden')" class="text-rose-400 hover:text-rose-700 cursor-pointer" title="닫기">
+                  <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+              </div>
+              <div class="flex flex-wrap justify-end gap-2">
+                <button onclick="openGeminiApiModal()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-rose-300 hover:bg-rose-100 text-rose-800 text-xs font-bold transition cursor-pointer">
+                  <i data-lucide="key-round" class="w-3.5 h-3.5"></i>
+                  <span>Gemini API 키 설정</span>
+                </button>
+                <button onclick="runSelectedDriveSkill()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition cursor-pointer">
+                  <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                  <span>다시 시도</span>
+                </button>
+              </div>
+            </div>
+
+            <div id="skill-empty-state" class="flex-1 flex flex-col items-center justify-center p-10 text-center space-y-3">
+              <div class="w-14 h-14 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center">
+                <i data-lucide="file-plus-2" class="w-7 h-7"></i>
+              </div>
+              <div class="max-w-sm space-y-1">
+                <h4 class="text-sm font-bold text-slate-700">왼쪽에서 구글 드라이브 스킬을 불러와 실행해 보세요</h4>
+                <p class="text-xs text-slate-500 leading-relaxed">
+                  드라이브에서 원하는 스킬 파일을 선택하고 실행하면, 지정된 파일명 규칙의 <code class="font-mono text-indigo-700">.docx</code> 문서가 생성됩니다.
+                </p>
+              </div>
+            </div>
+
+            <div id="skill-output-content" class="hidden flex-1 p-5 sm:p-7 overflow-y-auto max-h-[680px] markdown-preview text-sm"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Gemini API Key Settings Modal -->
+  <div id="gemini-api-modal" onclick="handleModalBackdropClick(event)" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-md w-full p-5 sm:p-6 space-y-4">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
+            <i data-lucide="key-round" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h3 class="text-base font-bold text-slate-900">Gemini API 키 설정</h3>
+            <p class="text-[11px] text-slate-500">오류 점검(2단계)과 스킬 자료 생성(3단계)에 사용됩니다.</p>
+          </div>
+        </div>
+        <button onclick="closeGeminiApiModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer" title="닫기">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="rounded-xl bg-indigo-50/70 border border-indigo-200 p-3 text-[11px] text-indigo-900 leading-relaxed">
+        입력한 API 키는 현재 크롬 프로필 브라우저(<code class="font-mono">localStorage</code>)에만 안전하게 저장되며 GitHub 저장소에는 업로드되지 않습니다.
+        키가 없다면 <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer" class="underline font-bold text-indigo-700">Google AI Studio</a>에서 발급받을 수 있습니다.
+      </div>
+
+      <div class="space-y-3">
+        <div>
+          <label for="gemini-api-key-input" class="block text-xs font-bold text-slate-700 mb-1.5">Gemini API Key</label>
+          <div class="flex gap-1.5">
+            <input id="gemini-api-key-input" type="password" placeholder="AIzaSy... 형태의 Gemini API 키 붙여넣기" class="flex-1 rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <button onclick="toggleGeminiKeyVisibility()" id="btn-toggle-gemini-key" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition shrink-0 cursor-pointer">표시</button>
+          </div>
+        </div>
+
+        <div>
+          <label for="gemini-model-select" class="block text-xs font-bold text-slate-700 mb-1.5">사용할 Gemini 모델</label>
+          <select id="gemini-model-select" class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <option value="gemini-2.5-flash">gemini-2.5-flash (권장 · 빠르고 안정적)</option>
+            <option value="gemini-2.5-pro">gemini-2.5-pro (고성능 · 정밀 분석)</option>
+            <option value="gemini-3-flash-preview">gemini-3-flash-preview (최신 프리뷰)</option>
+          </select>
+        </div>
+
+        <div id="gemini-api-test-result" class="hidden rounded-xl p-2.5 text-xs font-medium"></div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+        <button onclick="clearGeminiApiKey()" class="px-3 py-2 rounded-xl text-rose-600 hover:bg-rose-50 text-xs font-semibold transition cursor-pointer">키 삭제</button>
+        <div class="flex items-center gap-2">
+          <button onclick="testGeminiApiKey()" id="btn-test-gemini-key" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition cursor-pointer">연결 테스트</button>
+          <button onclick="saveGeminiApiKey()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm transition cursor-pointer">API 키 저장</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 0. 고정 구글 드라이브 링크 설정 (GitHub 배포 전 원하는 기본 폴더 ID를 넣을 수 있습니다)
+    //    ※ 주의: Public GitHub 저장소에 올릴 때는 개인 Gemini API 키를 코드에 직접 적지 마세요!
+    //            API 키는 화면 우측 상단 [Gemini API 키 설정]에서 브라우저에 저장해 사용하세요.
+    // =========================================================================
+    const FIXED_DRIVE_CONFIG = {
+      textbookFolder: '',    // 예: 'https://drive.google.com/drive/folders/교과서폴더ID' 또는 폴더 ID
+      curriculumFolder: '',  // 예: 'https://drive.google.com/drive/folders/교육과정폴더ID' 또는 폴더 ID
+      skillFolder: '',       // 예: 'https://drive.google.com/drive/folders/스킬폴더ID' 또는 폴더 ID
+      gasUrl: ''             // 예: 'https://script.google.com/macros/s/.../exec'
+    };
+
+    // =========================================================================
+    // 1. Application State
+    // =========================================================================
+    const appState = {
+      currentStep: 1,
+      driveFolderId: localStorage.getItem('edu_platform_drive_folder_id') || FIXED_DRIVE_CONFIG.textbookFolder || '',
+      curriculumDriveFolderId: localStorage.getItem('edu_platform_curriculum_folder_id') || FIXED_DRIVE_CONFIG.curriculumFolder || '',
+      skillFolderId: localStorage.getItem('edu_platform_skill_folder_id') || FIXED_DRIVE_CONFIG.skillFolder || '',
+      driveGasUrl: localStorage.getItem('edu_platform_drive_gas_url') || FIXED_DRIVE_CONFIG.gasUrl || '',
+      driveApiKey: localStorage.getItem('edu_platform_drive_api_key') || '',
+      geminiApiKey: localStorage.getItem('edu_platform_gemini_api_key') || '',
+      geminiModel: localStorage.getItem('edu_platform_gemini_model') || 'gemini-2.5-flash',
+      driveFolderLocked: false,
+      currFolderLocked: false,
+      skillFolderLocked: false,
+      driveFiles: [],
+      curriculumDriveFiles: [],
+      loadedTextbookSource: null,
+      slicedTextbookPdf: null,
+      curriculumPdf: null,
+      errorChecked: false,
+      errorConfirmed: false,
+      errors: [],
+      driveSkills: [],
+      selectedSkill: null,
+      skillOutputs: {},
+      generatedHistory: []
+    };
+
+    if (typeof pdfjsLib !== 'undefined') {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+
+    // =========================================================================
+    // 2. Initialization
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      if (typeof lucide !== 'undefined') {
+        lucide.createIcons();
+      }
+
+      if (appState.driveFolderId) {
+        const parsed = parseDriveFolderId(appState.driveFolderId) || appState.driveFolderId;
+        appState.driveFolderId = parsed;
+        document.getElementById('drive-folder-id').value = parsed;
+        updateDriveBadge(parsed);
+        updateDriveOpenLink(parsed);
+        setDriveFolderLock(true);
+      } else {
+        setDriveFolderLock(false);
+      }
+
+      if (appState.curriculumDriveFolderId) {
+        document.getElementById('curriculum-drive-folder-id').value = appState.curriculumDriveFolderId;
+        setCurriculumFolderLock(true);
+      } else {
+        setCurriculumFolderLock(false);
+      }
+
+      if (appState.skillFolderId) {
+        document.getElementById('skill-folder-id').value = appState.skillFolderId;
+        setSkillFolderLock(true);
+      } else {
+        setSkillFolderLock(false);
+      }
+
+      if (appState.driveGasUrl) {
+        document.getElementById('drive-gas-url').value = appState.driveGasUrl;
+      }
+      if (appState.driveApiKey) {
+        document.getElementById('drive-api-key').value = appState.driveApiKey;
+      }
+
+      updateGeminiApiBadge();
+
+      document.getElementById('skill-prompt-editor').addEventListener('input', (e) => {
+        if (appState.selectedSkill) {
+          appState.selectedSkill.prompt = e.target.value;
+        }
+      });
+
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          closeGeminiApiModal();
+        }
+      });
+
+      renderDriveSkillsList();
+      updateFilenamePreview();
+    });
+
+    // =========================================================================
+    // 3. UI Helpers (Toast, Clipboard, Stepper, Filename Generator, Drive Locks)
+    // =========================================================================
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const colors = {
+        info: 'bg-slate-900 text-white border-slate-700',
+        success: 'bg-emerald-600 text-white border-emerald-500',
+        warning: 'bg-amber-500 text-white border-amber-400',
+        error: 'bg-rose-600 text-white border-rose-500'
+      };
+      const toast = document.createElement('div');
+      toast.className = `pointer-events-auto px-4 py-3 rounded-xl shadow-lg border text-xs sm:text-sm font-medium flex items-center justify-between gap-3 transition-all duration-300 opacity-0 translate-y-2 ${colors[type] || colors.info}`;
+      toast.innerHTML = `<span>${escapeHtml(message)}</span>`;
+      container.appendChild(toast);
+
+      requestAnimationFrame(() => {
+        toast.classList.remove('opacity-0', 'translate-y-2');
+      });
+
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, 4200);
+    }
+
+    async function copyTextToClipboard(text) {
+      if (navigator.clipboard && window.isSecureContext) {
+        try {
+          await navigator.clipboard.writeText(text);
+          return true;
+        } catch {
+          // fallback below
+        }
+      }
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand('copy');
+      ta.remove();
+      return ok;
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    function formatFileSize(bytes) {
+      const n = Number(bytes || 0);
+      if (!n || isNaN(n)) return '';
+      if (n >= 1024 * 1024) return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+      if (n >= 1024) return `${Math.round(n / 1024)} KB`;
+      return `${n} B`;
+    }
+
+    function uint8ToBase64(bytes) {
+      let binary = '';
+      const chunkSize = 0x8000;
+      for (let i = 0; i < bytes.length; i += chunkSize) {
+        binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunkSize));
+      }
+      return btoa(binary);
+    }
+
+    function base64ToUint8Array(b64) {
+      const cleaned = String(b64 || '').replace(/\s/g, '').replace(/-/g, '+').replace(/_/g, '/');
+      const binary = atob(cleaned);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) {
+        bytes[i] = binary.charCodeAt(i);
+      }
+      return bytes;
+    }
+
+    // Smart text decoder: handles UTF-8, UTF-8 BOM, UTF-16LE/BE, and Korean EUC-KR/CP949
+    function decodeTextBytesSmart(bytes) {
+      if (!bytes || !bytes.length) return '';
+
+      if (bytes.length >= 3 && bytes[0] === 0xEF && bytes[1] === 0xBB && bytes[2] === 0xBF) {
+        return new TextDecoder('utf-8').decode(bytes.subarray(3));
+      }
+      if (bytes.length >= 2 && bytes[0] === 0xFF && bytes[1] === 0xFE) {
+        return new TextDecoder('utf-16le').decode(bytes.subarray(2));
+      }
+      if (bytes.length >= 2 && bytes[0] === 0xFE && bytes[1] === 0xFF) {
+        return new TextDecoder('utf-16be').decode(bytes.subarray(2));
+      }
+
+      try {
+        return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+      } catch {
+        try {
+          return new TextDecoder('euc-kr').decode(bytes);
+        } catch {
+          return new TextDecoder('utf-8').decode(bytes);
+        }
+      }
+    }
+
+    // Format JSON skill exports into clean readable instructions
+    function formatPossibleSkillJson(text) {
+      const trimmed = String(text || '').trim();
+      if (!(trimmed.startsWith('{') && trimmed.endsWith('}'))) return text;
+      try {
+        const obj = JSON.parse(trimmed);
+        if (!obj || typeof obj !== 'object') return text;
+
+        const parts = [];
+        const title = obj.name || obj.title || obj.skillName || obj.gemName;
+        const desc = obj.description || obj.summary;
+        const inst = obj.instructions || obj.systemInstruction || obj.system_instruction || obj.prompt || obj.content || obj.body;
+
+        if (title) parts.push(`# ${title}`);
+        if (desc) parts.push(`> ${desc}`);
+        if (typeof inst === 'string' && inst.trim()) {
+          parts.push(inst.trim());
+        } else if (Array.isArray(inst)) {
+          parts.push(inst.map(item => typeof item === 'string' ? item : JSON.stringify(item, null, 2)).join('\n\n'));
+        }
+
+        if (Array.isArray(obj.examples) && obj.examples.length) {
+          parts.push('## 예시\n' + obj.examples.map(ex => typeof ex === 'string' ? ex : JSON.stringify(ex, null, 2)).join('\n\n'));
+        }
+
+        return parts.length > 0 ? parts.join('\n\n') : JSON.stringify(obj, null, 2);
+      } catch {
+        return text;
+      }
+    }
+
+    // Extract clean text from Word (.docx) XML
+    function extractTextFromDocxXml(xmlStr) {
+      const parser = new DOMParser();
+      const xmlDoc = parser.parseFromString(xmlStr, 'application/xml');
+      const paragraphs = xmlDoc.getElementsByTagNameNS('*', 'p');
+      const lines = [];
+
+      for (let i = 0; i < paragraphs.length; i++) {
+        const p = paragraphs[i];
+        const texts = p.getElementsByTagNameNS('*', 't');
+        let line = '';
+        for (let j = 0; j < texts.length; j++) {
+          line += texts[j].textContent || '';
+        }
+        lines.push(line);
+      }
+      return lines.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+    }
+
+    // Extract clean text from HWPX section XML
+    function extractTextFromHwpxXml(xmlStr) {
+      const parser = new DOMParser();
+      const xmlDoc = parser.parseFromString(xmlStr, 'application/xml');
+      const paragraphs = xmlDoc.getElementsByTagNameNS('*', 'p');
+      const lines = [];
+      for (let i = 0; i < paragraphs.length; i++) {
+        const texts = paragraphs[i].getElementsByTagNameNS('*', 't');
+        let line = '';
+        for (let j = 0; j < texts.length; j++) {
+          line += texts[j].textContent || '';
+        }
+        if (line.trim()) lines.push(line);
+      }
+      return lines.join('\n').trim();
+    }
+
+    // Universal skill file unpacker: handles .skill/.zip packages, .docx, .hwpx, .pdf, .json, .html, UTF-8/UTF-16/EUC-KR
+    async function extractReadableSkillFromBytes(bytes, fileName, mimeType) {
+      const lowerName = String(fileName || '').toLowerCase();
+
+      // 1) Detect PDF by magic bytes (%PDF-)
+      if (bytes.length >= 4 && bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46) {
+        return {
+          text: '',
+          pdfBase64: uint8ToBase64(bytes),
+          formatLabel: 'PDF'
+        };
+      }
+
+      // 2) Detect ZIP container (PK\x03\x04 or PK\x05\x06) -> .skill, .zip, .docx, .hwpx
+      const isZip = bytes.length >= 4 && bytes[0] === 0x50 && bytes[1] === 0x4B && (bytes[2] === 0x03 || bytes[2] === 0x05);
+      if (isZip) {
+        if (typeof JSZip === 'undefined') {
+          throw new Error('압축 해제 라이브러리(JSZip)를 불러오지 못했습니다.');
+        }
+
+        const zip = await JSZip.loadAsync(bytes);
+        const filePaths = Object.keys(zip.files).filter(p => !zip.files[p].dir && !p.startsWith('__MACOSX/') && !p.split('/').pop().startsWith('._'));
+
+        // 2-a) Word .docx document
+        if (zip.files['word/document.xml']) {
+          const docXml = await zip.files['word/document.xml'].async('string');
+          const extracted = extractTextFromDocxXml(docXml);
+          return { text: extracted, pdfBase64: null, formatLabel: 'DOCX' };
+        }
+
+        // 2-b) Hangul .hwpx document
+        const hwpxSections = filePaths.filter(p => /^Contents\/section\d+\.xml$/i.test(p)).sort();
+        if (hwpxSections.length > 0) {
+          const parts = [];
+          for (const secPath of hwpxSections) {
+            const secXml = await zip.files[secPath].async('string');
+            const t = extractTextFromHwpxXml(secXml);
+            if (t) parts.push(t);
+          }
+          return { text: parts.join('\n\n'), pdfBase64: null, formatLabel: 'HWPX' };
+        }
+
+        // 2-c) Gemini / Agent Skill Shared Package (.skill or .zip)
+        const textExts = /\.(md|markdown|txt|json|yaml|yml|prompt|xml|csv|py|js|ts|html|htm)$/i;
+        const readablePaths = filePaths.filter(p => textExts.test(p) || /skill/i.test(p.split('/').pop()));
+
+        readablePaths.sort((a, b) => {
+          const score = (p) => {
+            const base = p.split('/').pop().toLowerCase();
+            if (base === 'skill.md') return 0;
+            if (base.includes('skill') && base.endsWith('.md')) return 1;
+            if (base.includes('prompt') || base.includes('instruction')) return 2;
+            if (base.endsWith('.md')) return 3;
+            if (base.endsWith('.txt')) return 4;
+            if (base.endsWith('.json')) return 5;
+            return 10;
+          };
+          return score(a) - score(b) || a.localeCompare(b);
+        });
+
+        const sections = [];
+        for (const path of readablePaths) {
+          const entryBytes = await zip.files[path].async('uint8array');
+          if (entryBytes.length >= 4 && entryBytes[0] === 0x50 && entryBytes[1] === 0x4B) continue;
+          let content = decodeTextBytesSmart(entryBytes).trim();
+          if (!content) continue;
+          if (path.toLowerCase().endsWith('.json')) {
+            content = formatPossibleSkillJson(content);
+          }
+          if (readablePaths.length === 1) {
+            sections.push(content);
+          } else {
+            sections.push(`=== [${path}] ===\n${content}`);
+          }
+        }
+
+        if (sections.length === 0) {
+          throw new Error('압축된 스킬 패키지 안에서 읽을 수 있는 텍스트/마크다운 파일을 찾지 못했습니다.');
+        }
+
+        return {
+          text: sections.join('\n\n'),
+          pdfBase64: null,
+          formatLabel: lowerName.endsWith('.skill') ? 'SKILL 패키지' : 'ZIP 스킬'
+        };
+      }
+
+      // 3) Plain text / Markdown / JSON / HTML with smart encoding detection
+      let decoded = decodeTextBytesSmart(bytes);
+
+      if (/^\s*(?:<!doctype\s+html|<html[\s>])/i.test(decoded)) {
+        const doc = new DOMParser().parseFromString(decoded, 'text/html');
+        doc.querySelectorAll('script, style').forEach(el => el.remove());
+        decoded = (doc.body?.innerText || doc.body?.textContent || decoded).replace(/\n{3,}/g, '\n\n').trim();
+        return { text: decoded, pdfBase64: null, formatLabel: 'HTML' };
+      }
+
+      if (lowerName.endsWith('.json') || (decoded.trim().startsWith('{') && decoded.trim().endsWith('}'))) {
+        const formatted = formatPossibleSkillJson(decoded);
+        return { text: formatted, pdfBase64: null, formatLabel: 'JSON 스킬' };
+      }
+
+      return {
+        text: decoded,
+        pdfBase64: null,
+        formatLabel: lowerName.endsWith('.md') ? 'MD' : 'TEXT'
+      };
+    }
+
+    function sanitizeFilePart(str, maxLen = null) {
+      let cleaned = String(str || '').trim().replace(/[\\/:*?"<>|\s]+/g, '');
+      if (maxLen && cleaned.length > maxLen) {
+        cleaned = cleaned.slice(0, maxLen);
+      }
+      return cleaned;
+    }
+
+    function inferOutputTypeFromSkillName(skillName) {
+      const lower = String(skillName || '').toLowerCase();
+      if (lower.includes('text') || lower.includes('학습자료')) return '학습자료';
+      if (lower.includes('test') || lower.includes('고사문제') || lower.includes('평가')) return '고사문제';
+      const base = String(skillName || '').replace(/\.[^.]+$/, '');
+      return sanitizeFilePart(base, 12) || '자료';
+    }
+
+    function buildDocxFilename(typeLabel) {
+      const subject = sanitizeFilePart(document.getElementById('subject-input').value) || '과목명';
+      const titleRaw = document.getElementById('title-input').value.trim();
+      const title = sanitizeFilePart(titleRaw, 10) || '제목미정';
+      const fromP = document.getElementById('page-from').value.trim() || '1';
+      const toP = document.getElementById('page-to').value.trim() || fromP;
+      return `${subject}_${title}_${fromP}_${toP}_${typeLabel}.docx`;
+    }
+
+    function buildSlicedPdfFilename() {
+      const subject = sanitizeFilePart(document.getElementById('subject-input').value) || '교과서';
+      const titleRaw = document.getElementById('title-input').value.trim();
+      const title = sanitizeFilePart(titleRaw, 10) || '지정범위';
+      const fromP = document.getElementById('page-from').value.trim() || '1';
+      const toP = document.getElementById('page-to').value.trim() || fromP;
+      return `${subject}_${title}_${fromP}_${toP}.pdf`;
+    }
+
+    function buildCurriculumPdfFilename() {
+      const subject = sanitizeFilePart(document.getElementById('subject-input').value) || '과목명';
+      return `${subject}_교육과정.pdf`;
+    }
+
+    function updateFilenamePreview() {
+      const titleRaw = document.getElementById('title-input').value;
+      const charCountEl = document.getElementById('title-char-count');
+      if (charCountEl) {
+        charCountEl.textContent = `${titleRaw.length} / 10자`;
+      }
+
+      const selectedType = appState.selectedSkill?.outputType || '[유형]';
+      const liveEl = document.getElementById('live-filename-preview');
+      if (liveEl) {
+        liveEl.textContent = buildDocxFilename(appState.currentStep === 2 ? '오류' : selectedType);
+      }
+
+      const errFnameEl = document.getElementById('error-docx-filename');
+      if (errFnameEl) {
+        errFnameEl.textContent = buildDocxFilename('오류');
+      }
+
+      const skillFnameEl = document.getElementById('skill-output-filename');
+      if (skillFnameEl) {
+        skillFnameEl.textContent = buildDocxFilename(appState.selectedSkill?.outputType || '[스킬유형]');
+      }
+    }
+
+    function setDriveFolderLock(locked) {
+      appState.driveFolderLocked = locked;
+      const input = document.getElementById('drive-folder-id');
+      const btn = document.getElementById('btn-change-drive-folder');
+      const badge = document.getElementById('drive-folder-lock-badge');
+      if (!input || !btn) return;
+      input.readOnly = locked;
+      if (locked) {
+        input.classList.add('bg-slate-100', 'text-slate-600');
+        input.classList.remove('bg-white', 'text-slate-900');
+        btn.textContent = '변경';
+        btn.className = 'px-3.5 py-2.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-bold transition shrink-0 cursor-pointer';
+        if (badge) badge.classList.remove('hidden');
+      } else {
+        input.classList.remove('bg-slate-100', 'text-slate-600');
+        input.classList.add('bg-white', 'text-slate-900');
+        btn.textContent = '저장';
+        btn.className = 'px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold transition shrink-0 cursor-pointer';
+        if (badge) badge.classList.add('hidden');
+      }
+    }
+
+    function toggleDriveFolderEdit() {
+      if (appState.driveFolderLocked) {
+        setDriveFolderLock(false);
+        const input = document.getElementById('drive-folder-id');
+        input.focus();
+        input.select();
+        showToast('교과서 폴더 링크를 변경할 수 있습니다. 수정 후 [저장]을 눌러주세요.', 'info');
+      } else {
+        saveDriveFolderId();
+      }
+    }
+
+    function setCurriculumFolderLock(locked) {
+      appState.currFolderLocked = locked;
+      const input = document.getElementById('curriculum-drive-folder-id');
+      const btn = document.getElementById('btn-change-curr-folder');
+      const badge = document.getElementById('curr-folder-lock-badge');
+      if (!input || !btn) return;
+      input.readOnly = locked;
+      if (locked) {
+        input.classList.add('bg-slate-100', 'text-slate-600');
+        input.classList.remove('bg-white', 'text-slate-900');
+        btn.textContent = '변경';
+        btn.className = 'px-3 py-2 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-bold transition cursor-pointer';
+        if (badge) badge.classList.remove('hidden');
+      } else {
+        input.classList.remove('bg-slate-100', 'text-slate-600');
+        input.classList.add('bg-white', 'text-slate-900');
+        btn.textContent = '저장';
+        btn.className = 'px-3 py-2 rounded-lg bg-slate-700 hover:bg-slate-800 text-white text-xs font-semibold transition cursor-pointer';
+        if (badge) badge.classList.add('hidden');
+      }
+    }
+
+    function toggleCurriculumFolderEdit() {
+      if (appState.currFolderLocked) {
+        setCurriculumFolderLock(false);
+        const input = document.getElementById('curriculum-drive-folder-id');
+        input.focus();
+        input.select();
+        showToast('교육과정 드라이브 링크를 변경할 수 있습니다. 수정 후 [저장]을 눌러주세요.', 'info');
+      } else {
+        const raw = document.getElementById('curriculum-drive-folder-id').value.trim();
+        const target = parseDriveTarget(raw);
+        if (raw && target.kind === 'none') {
+          showToast('올바른 구글 드라이브 폴더/파일 링크 또는 ID를 입력해 주세요.', 'warning');
+          return;
+        }
+        const savedVal = target.kind === 'file' ? raw : (target.id || '');
+        document.getElementById('curriculum-drive-folder-id').value = savedVal;
+        appState.curriculumDriveFolderId = savedVal;
+        localStorage.setItem('edu_platform_curriculum_folder_id', savedVal);
+        setCurriculumFolderLock(!!savedVal);
+        showToast(savedVal ? '교육과정 드라이브 링크가 고정 저장되었습니다.' : '교육과정 링크가 초기화되었습니다.', 'success');
+      }
+    }
+
+    function setSkillFolderLock(locked) {
+      appState.skillFolderLocked = locked;
+      const input = document.getElementById('skill-folder-id');
+      const btn = document.getElementById('btn-change-skill-folder');
+      const badge = document.getElementById('skill-folder-lock-badge');
+      if (!input || !btn) return;
+      input.readOnly = locked;
+      if (locked) {
+        input.classList.add('bg-slate-100', 'text-slate-600');
+        input.classList.remove('bg-white', 'text-slate-900');
+        btn.textContent = '변경';
+        btn.className = 'px-3 py-2 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-bold transition shrink-0 cursor-pointer';
+        if (badge) badge.classList.remove('hidden');
+      } else {
+        input.classList.remove('bg-slate-100', 'text-slate-600');
+        input.classList.add('bg-white', 'text-slate-900');
+        btn.textContent = '저장';
+        btn.className = 'px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold transition shrink-0 cursor-pointer';
+        if (badge) badge.classList.add('hidden');
+      }
+    }
+
+    function toggleSkillFolderEdit() {
+      if (appState.skillFolderLocked) {
+        setSkillFolderLock(false);
+        const input = document.getElementById('skill-folder-id');
+        input.focus();
+        input.select();
+        showToast('스킬 폴더 링크를 변경할 수 있습니다. 수정 후 [저장]을 눌러주세요.', 'info');
+      } else {
+        const raw = document.getElementById('skill-folder-id').value.trim();
+        const target = parseDriveTarget(raw);
+        if (raw && target.kind === 'none') {
+          showToast('올바른 구글 드라이브 스킬 폴더/파일 링크 또는 ID를 입력해 주세요.', 'warning');
+          return;
+        }
+        const savedVal = target.kind === 'file' ? raw : (target.id || '');
+        document.getElementById('skill-folder-id').value = savedVal;
+        appState.skillFolderId = savedVal;
+        localStorage.setItem('edu_platform_skill_folder_id', savedVal);
+        setSkillFolderLock(!!savedVal);
+        showToast(savedVal ? '구글 드라이브 스킬 링크가 고정 저장되었습니다.' : '스킬 링크가 초기화되었습니다.', 'success');
+      }
+    }
+
+    function parseDriveFolderId(raw) {
+      const val = String(raw || '').trim();
+      if (!val) return '';
+      const folderMatch = val.match(/\/folders\/([a-zA-Z0-9_-]{10,})/);
+      if (folderMatch) return folderMatch[1];
+      const idParamMatch = val.match(/[?&]id=([a-zA-Z0-9_-]{10,})/);
+      if (idParamMatch) return idParamMatch[1];
+      const fileMatch = val.match(/\/d\/([a-zA-Z0-9_-]{10,})/);
+      if (fileMatch) return fileMatch[1];
+      if (/^https?:\/\//i.test(val) || val.includes('drive.google.com')) {
+        return '';
+      }
+      return val;
+    }
+
+    function parseDriveTarget(raw) {
+      const val = String(raw || '').trim();
+      if (!val) return { kind: 'none', id: '' };
+      const folderMatch = val.match(/\/folders\/([a-zA-Z0-9_-]{10,})/);
+      if (folderMatch) return { kind: 'folder', id: folderMatch[1] };
+      const fileMatch = val.match(/\/(?:file|document)\/d\/([a-zA-Z0-9_-]{10,})/);
+      if (fileMatch) {
+        const isDoc = val.includes('/document/d/');
+        return { kind: 'file', id: fileMatch[1], mimeHint: isDoc ? 'application/vnd.google-apps.document' : '' };
+      }
+      const openOrUcMatch = val.match(/\/(?:open|uc)\?[^#]*[?&]?id=([a-zA-Z0-9_-]{10,})/);
+      if (openOrUcMatch) {
+        return { kind: 'file', id: openOrUcMatch[1], mimeHint: '' };
+      }
+      const idParamMatch = val.match(/[?&]id=([a-zA-Z0-9_-]{10,})/);
+      if (idParamMatch) return { kind: 'folder', id: idParamMatch[1] };
+      if (/^https?:\/\//i.test(val) || val.includes('drive.google.com')) {
+        return { kind: 'none', id: '' };
+      }
+      return { kind: 'folder', id: val };
+    }
+
+    function updateDriveOpenLink(folderId) {
+      const linkEl = document.getElementById('btn-open-drive-folder');
+      if (!linkEl) return;
+      if (folderId) {
+        linkEl.href = `https://drive.google.com/drive/u/0/folders/${encodeURIComponent(folderId)}`;
+      } else {
+        linkEl.href = 'https://drive.google.com/drive/u/0/my-drive';
+      }
+    }
+
+    function handleDriveInputPreview() {
+      const raw = document.getElementById('drive-folder-id').value.trim();
+      const hintEl = document.getElementById('parsed-folder-id-hint');
+      const extracted = parseDriveFolderId(raw);
+      updateDriveOpenLink(extracted);
+
+      if (raw.includes('http') || raw.includes('drive.google.com')) {
+        if (extracted) {
+          hintEl.textContent = `자동 인식된 폴더 ID: ${extracted}`;
+          hintEl.className = 'mt-1.5 text-[11px] text-emerald-700 font-medium';
+        } else {
+          hintEl.textContent = '폴더 ID가 누락되었습니다. 주소 끝(/folders/ 뒤의 영문·숫자 ID)까지 전체 링크를 붙여넣어 주세요.';
+          hintEl.className = 'mt-1.5 text-[11px] text-rose-600 font-semibold';
+        }
+        hintEl.classList.remove('hidden');
+      } else {
+        hintEl.classList.add('hidden');
+      }
+    }
+
+    function saveDriveFolderId() {
+      const raw = document.getElementById('drive-folder-id').value.trim();
+      const folderId = parseDriveFolderId(raw);
+      if (raw && !folderId) {
+        showToast('폴더 ID를 찾을 수 없습니다. /folders/ 뒤에 붙는 폴더 ID까지 전체 주소를 입력해 주세요.', 'warning');
+        return;
+      }
+      document.getElementById('drive-folder-id').value = folderId;
+      document.getElementById('parsed-folder-id-hint').classList.add('hidden');
+      appState.driveFolderId = folderId;
+      localStorage.setItem('edu_platform_drive_folder_id', folderId);
+      updateDriveBadge(folderId);
+      updateDriveOpenLink(folderId);
+      setDriveFolderLock(!!folderId);
+      showToast(folderId ? `교과서 폴더 ID(${folderId.slice(0, 12)}...)가 고정 저장되었습니다.` : '폴더 ID가 초기화되었습니다.', 'success');
+    }
+
+    function toggleDriveConfig() {
+      document.getElementById('drive-config-panel').classList.toggle('hidden');
+    }
+
+    function toggleCurriculumDrivePanel() {
+      const panel = document.getElementById('curriculum-drive-panel');
+      panel.classList.toggle('hidden');
+      if (!panel.classList.contains('hidden') && typeof lucide !== 'undefined') {
+        lucide.createIcons();
+      }
+    }
+
+    function validateGasUrl(url) {
+      if (!url) return { valid: true };
+      if (url.includes('function doGet') || url.includes('DriveApp')) {
+        return {
+          valid: false,
+          message: '여기는 코드가 아니라 배포 후 생성된 웹 앱 주소(https://script.google.com/macros/s/.../exec)를 입력하는 칸입니다.'
+        };
+      }
+      if (!/^https:\/\/script\.google\.com\/macros\/s\/.+\/exec/i.test(url)) {
+        return {
+          valid: false,
+          message: '올바른 Apps Script 웹 앱 URL 형식이 아닙니다. (https://script.google.com/macros/s/.../exec 형태)'
+        };
+      }
+      return { valid: true };
+    }
+
+    function saveDriveAuthSettings() {
+      const gasUrl = document.getElementById('drive-gas-url').value.trim();
+      const apiKey = document.getElementById('drive-api-key').value.trim();
+
+      const check = validateGasUrl(gasUrl);
+      if (!check.valid) {
+        showToast(check.message, 'error');
+        document.getElementById('drive-gas-url').focus();
+        return;
+      }
+
+      appState.driveGasUrl = gasUrl;
+      appState.driveApiKey = apiKey;
+      localStorage.setItem('edu_platform_drive_gas_url', gasUrl);
+      localStorage.setItem('edu_platform_drive_api_key', apiKey);
+      document.getElementById('drive-config-panel').classList.add('hidden');
+      showToast('구글 드라이브 연동 설정이 저장되었습니다.', 'success');
+    }
+
+    function handleOpenDriveFolderClick(event) {
+      const raw = document.getElementById('drive-folder-id').value.trim();
+      const folderId = parseDriveFolderId(raw);
+      if (!folderId) {
+        event.preventDefault();
+        showToast('폴더 ID가 올바르지 않습니다. /folders/ 뒤의 ID가 포함된 전체 링크를 입력해 주세요.', 'warning');
+        document.getElementById('drive-folder-id').focus();
+        return false;
+      }
+      updateDriveOpenLink(folderId);
+      return true;
+    }
+
+    async function copyGasBridgeCode() {
+      const gasCode = `// 교수-학습지원 플랫폼 Google Drive 연동 브릿지 (v4: 대용량 PDF 스트리밍 + 공유 스킬(.skill/.zip/.docx/바로가기) 지원)
+function doGet(e) {
+  try {
+    var action = (e.parameter.action || 'list').trim();
+    if (action === 'list') {
+      var folderId = e.parameter.folderId;
+      var folder = DriveApp.getFolderById(folderId);
+      var files = folder.getFiles();
+      var list = [];
+      while (files.hasNext()) {
+        var f = files.next();
+        list.push({ id: f.getId(), name: f.getName(), mimeType: f.getMimeType(), size: f.getSize() });
+      }
+      return jsonOut({ ok: true, files: list });
+    }
+    if (action === 'chunk') {
+      var fileId = e.parameter.fileId;
+      var start = parseInt(e.parameter.start || '0', 10);
+      var end = parseInt(e.parameter.end || '1048575', 10);
+      var url = 'https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(fileId) + '?alt=media';
+      var resp = UrlFetchApp.fetch(url, {
+        headers: {
+          'Authorization': 'Bearer ' + ScriptApp.getOAuthToken(),
+          'Range': 'bytes=' + start + '-' + end
+        },
+        muteHttpExceptions: true
+      });
+      var code = resp.getResponseCode();
+      if (code !== 200 && code !== 206) {
+        return jsonOut({ ok: false, error: 'Range fetch failed (' + code + ')' });
+      }
+      return jsonOut({ ok: true, type: 'base64', content: Utilities.base64Encode(resp.getContent()) });
+    }
+    if (action === 'read') {
+      var fileId = e.parameter.fileId;
+      var file = DriveApp.getFileById(fileId);
+      if (file.getMimeType() === 'application/vnd.google-apps.shortcut' && file.getTargetId) {
+        fileId = file.getTargetId();
+        file = DriveApp.getFileById(fileId);
+      }
+      var mime = file.getMimeType();
+      if (mime === MimeType.GOOGLE_DOCS) {
+        var text = DocumentApp.openById(fileId).getBody().getText();
+        return jsonOut({ ok: true, type: 'text', content: text, name: file.getName(), mimeType: mime });
+      }
+      if (file.getSize() > 45 * 1024 * 1024) {
+        return jsonOut({ ok: false, code: 'FILE_TOO_LARGE', error: '파일 ' + file.getName() + '이(가) 최대 파일 크기를 초과합니다.' });
+      }
+      var bytes = file.getBlob().getBytes();
+      return jsonOut({ ok: true, type: 'base64', mimeType: mime, content: Utilities.base64Encode(bytes), name: file.getName() });
+    }
+    return jsonOut({ ok: false, error: 'Unknown action' });
+  } catch (err) {
+    return jsonOut({ ok: false, error: err.message });
+  }
+}
+function jsonOut(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+}`;
+      await copyTextToClipboard(gasCode);
+      showToast('GAS v4 코드가 복사되었습니다! script.google.com에서 배포해 주세요.', 'success');
+    }
+
+    function showLargeFileHelp(fileId, fileName, fileSize) {
+      const helpBox = document.getElementById('drive-large-file-help');
+      const nameEl = document.getElementById('drive-large-file-name');
+      const dlLink = document.getElementById('drive-large-file-dl-link');
+      const sizeLabel = fileSize ? ` (${formatFileSize(fileSize)})` : '';
+
+      nameEl.textContent = `'${fileName}'${sizeLabel} 파일은 Google Apps Script 기본 제한(50MB)을 초과하여 직접 읽을 수 없습니다.`;
+      dlLink.href = `https://drive.google.com/uc?export=download&id=${encodeURIComponent(fileId)}`;
+      helpBox.classList.remove('hidden');
+      if (typeof lucide !== 'undefined') lucide.createIcons();
+    }
+
+    async function listFilesFromDriveFolder(folderId) {
+      if (appState.driveGasUrl) {
+        const sep = appState.driveGasUrl.includes('?') ? '&' : '?';
+        const res = await fetch(`${appState.driveGasUrl}${sep}action=list&folderId=${encodeURIComponent(folderId)}`);
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error || 'Apps Script 조회 실패');
+        return data.files || [];
+      }
+      if (appState.driveApiKey) {
+        const query = encodeURIComponent(`'${folderId}' in parents and trashed = false`);
+        const url = `https://www.googleapis.com/drive/v3/files?q=${query}&fields=files(id,name,mimeType,size)&key=${encodeURIComponent(appState.driveApiKey)}`;
+        const res = await fetch(url);
+        const data = await res.json();
+        if (data.error) throw new Error(data.error.message || 'Drive API 오류');
+        return data.files || [];
+      }
+      throw new Error('드라이브 연동 설정이 필요합니다.');
+    }
+
+    async function fetchDriveFolderFiles() {
+      const rawInput = document.getElementById('drive-folder-id').value.trim();
+      const folderId = parseDriveFolderId(rawInput);
+      if (!folderId) {
+        showToast('구글 드라이브 교과서 폴더 링크 또는 폴더 ID를 먼저 입력해 주세요.', 'warning');
+        document.getElementById('drive-folder-id').focus();
+        return;
+      }
+
+      document.getElementById('drive-folder-id').value = folderId;
+      appState.driveFolderId = folderId;
+      localStorage.setItem('edu_platform_drive_folder_id', folderId);
+      updateDriveBadge(folderId);
+      updateDriveOpenLink(folderId);
+      setDriveFolderLock(true);
+
+      if (!appState.driveGasUrl && !appState.driveApiKey) {
+        document.getElementById('drive-config-panel').classList.remove('hidden');
+        showToast('드라이브 파일을 읽으려면 연동 설정(Apps Script URL 또는 API 키)을 먼저 입력해 주세요.', 'warning');
+        return;
+      }
+
+      if (appState.driveGasUrl) {
+        const check = validateGasUrl(appState.driveGasUrl);
+        if (!check.valid) {
+          document.getElementById('drive-config-panel').classList.remove('hidden');
+          showToast(check.message, 'error');
+          document.getElementById('drive-gas-url').focus();
+          return;
+        }
+      }
+
+      const btn = document.getElementById('btn-fetch-drive');
+      btn.disabled = true;
+      btn.innerHTML = `<span class="animate-pulse">교과서 폴더 조회 중...</span>`;
+
+      try {
+        const files = await listFilesFromDriveFolder(folderId);
+        appState.driveFiles = files;
+        renderDriveFiles(files);
+        showToast(`교과서 폴더에서 ${files.length}개의 파일을 불러왔습니다.`, 'success');
+      } catch (err) {
+        showToast(`드라이브 연결 실패: ${err.message}. 폴더 ID와 권한/연동 설정을 확인해 주세요.`, 'error');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = `<i data-lucide="cloud-download" class="w-4 h-4"></i><span>교과서 폴더 파일 불러오기</span>`;
+        if (typeof lucide !== 'undefined') lucide.createIcons();
+      }
+    }
+
+    function renderDriveFiles(files) {
+      const wrapper = document.getElementById('drive-files-wrapper');
+      const listEl = document.getElementById('drive-files-list');
+      const countEl = document.getElementById('drive-files-count');
+
+      wrapper.classList.remove('hidden');
+      countEl.textContent = `${files.length}개`;
+
+      if (!files.length) {
+        listEl.innerHTML = `<p class="text-xs text-slate-400 text-center py-4">폴더에 표시할 교과서 파일이 없습니다.</p>`;
+        return;
+      }
+
+      listEl.innerHTML = files.map((f, idx) => {
+        const isPdf = (f.mimeType || '').includes('pdf') || (f.name || '').toLowerCase().endsWith('.pdf');
+        const isDoc = (f.mimeType || '').includes('document') || (f.mimeType || '').includes('text');
+        const sizeNum = Number(f.size || 0);
+        const isLarge = sizeNum > 45 * 1024 * 1024;
+        const sizeText = formatFileSize(sizeNum);
+
+        const badge = isPdf
+          ? `<span class="px-1.5 py-0.5 rounded bg-rose-50 text-rose-600 text-[10px] font-bold shrink-0">PDF</span>`
+          : isDoc
+            ? `<span class="px-1.5 py-0.5 rounded bg-blue-50 text-blue-600 text-[10px] font-bold shrink-0">DOC</span>`
+            : `<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 text-[10px] font-bold shrink-0">FILE</span>`;
+
+        const largeTag = isLarge
+          ? `<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[9px] font-bold shrink-0" title="50MB 초과 대용량 파일">대용량</span>`
+          : '';
+
+        return `
+          <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 hover:border-indigo-300 transition">
+            <div class="flex items-center gap-1.5 min-w-0">
+              ${badge}
+              ${largeTag}
+              <div class="min-w-0">
+                <p class="text-xs font-medium text-slate-800 truncate" title="${escapeHtml(f.name)}">${escapeHtml(f.name)}</p>
+                ${sizeText ? `<p class="text-[10px] text-slate-400">${sizeText}</p>` : ''}
+              </div>
+            </div>
+            <button onclick="loadDriveFileByIndex(${idx}, 'textbook')" class="px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold transition shrink-0 cursor-pointer">교과서 불러오기</button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function loadDriveFileByIndex(index, targetType) {
+      const f = appState.driveFiles[index];
+      if (!f) return;
+      loadFileFromDrive(f.id, f.name, f.mimeType || '', targetType, Number(f.size || 0));
+    }
+
+    async function fetchCurriculumDriveFiles() {
+      const rawInput = document.getElementById('curriculum-drive-folder-id').value.trim();
+      const target = parseDriveTarget(rawInput);
+
+      if (target.kind === 'none' || !target.id) {
+        showToast('교육과정 구글 드라이브 폴더 링크(또는 폴더 ID, 개별 파일 링크)를 입력해 주세요.', 'warning');
+        document.getElementById('curriculum-drive-folder-id').focus();
+        return;
+      }
+
+      if (!appState.driveGasUrl && !appState.driveApiKey) {
+        document.getElementById('drive-config-panel').classList.remove('hidden');
+        showToast('먼저 왼쪽 [연동 설정]에서 Apps Script URL 또는 API 키를 입력해 주세요.', 'warning');
+        return;
+      }
+
+      if (appState.driveGasUrl) {
+        const check = validateGasUrl(appState.driveGasUrl);
+        if (!check.valid) {
+          document.getElementById('drive-config-panel').classList.remove('hidden');
+          showToast(check.message, 'error');
+          return;
+        }
+      }
+
+      if (target.kind === 'file') {
+        await loadFileFromDrive(target.id, '구글 드라이브 교육과정.pdf', target.mimeHint || 'application/pdf', 'curriculum', 0);
+        return;
+      }
+
+      document.getElementById('curriculum-drive-folder-id').value = target.id;
+      appState.curriculumDriveFolderId = target.id;
+      localStorage.setItem('edu_platform_curriculum_folder_id', target.id);
+      setCurriculumFolderLock(true);
+
+      const btn = document.getElementById('btn-fetch-curriculum-drive');
+      btn.disabled = true;
+      btn.innerHTML = `<span class="animate-pulse">조회 중...</span>`;
+
+      try {
+        const files = await listFilesFromDriveFolder(target.id);
+        appState.curriculumDriveFiles = files;
+        renderCurriculumDriveFiles(files);
+        showToast(`교육과정 폴더에서 ${files.length}개의 파일을 불러왔습니다.`, 'success');
+      } catch (err) {
+        showToast(`교육과정 폴더 조회 실패: ${err.message}`, 'error');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = `<i data-lucide="search" class="w-3.5 h-3.5"></i><span>드라이브 조회</span>`;
+        if (typeof lucide !== 'undefined') lucide.createIcons();
+      }
+    }
+
+    function renderCurriculumDriveFiles(files) {
+      const wrapper = document.getElementById('curriculum-drive-files-wrapper');
+      const listEl = document.getElementById('curriculum-drive-files-list');
+      const countEl = document.getElementById('curriculum-drive-files-count');
+
+      wrapper.classList.remove('hidden');
+      countEl.textContent = `${files.length}개`;
+
+      if (!files.length) {
+        listEl.innerHTML = `<p class="text-xs text-slate-400 text-center py-3">폴더에 표시할 교육과정 파일이 없습니다.</p>`;
+        return;
+      }
+
+      listEl.innerHTML = files.map((f, idx) => {
+        const isPdf = (f.mimeType || '').includes('pdf') || (f.name || '').toLowerCase().endsWith('.pdf');
+        const isDoc = (f.mimeType || '').includes('document') || (f.mimeType || '').includes('text');
+        const sizeText = formatFileSize(f.size || 0);
+
+        const badge = isPdf
+          ? `<span class="px-1.5 py-0.5 rounded bg-rose-50 text-rose-600 text-[10px] font-bold shrink-0">PDF</span>`
+          : isDoc
+            ? `<span class="px-1.5 py-0.5 rounded bg-blue-50 text-blue-600 text-[10px] font-bold shrink-0">DOC</span>`
+            : `<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 text-[10px] font-bold shrink-0">FILE</span>`;
+
+        return `
+          <div class="flex items-center justify-between gap-2 p-2 rounded-lg bg-white border border-emerald-200 hover:border-emerald-400 transition">
+            <div class="flex items-center gap-1.5 min-w-0">
+              ${badge}
+              <div class="min-w-0">
+                <p class="text-xs font-medium text-slate-800 truncate" title="${escapeHtml(f.name)}">${escapeHtml(f.name)}</p>
+                ${sizeText ? `<p class="text-[10px] text-slate-400">${sizeText}</p>` : ''}
+              </div>
+            </div>
+            <button onclick="loadCurriculumDriveFileByIndex(${idx})" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold transition shrink-0 cursor-pointer">교육과정 불러오기</button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function loadCurriculumDriveFileByIndex(index) {
+      const f = appState.curriculumDriveFiles[index];
+      if (!f) return;
+      loadFileFromDrive(f.id, f.name, f.mimeType || '', 'curriculum', Number(f.size || 0));
+    }
+
+    async function loadLargePdfViaGasChunks(fileId, fileName, fileSize, targetType) {
+      const gasUrl = appState.driveGasUrl;
+      const sep = gasUrl.includes('?') ? '&' : '?';
+
+      const probeRes = await fetch(`${gasUrl}${sep}action=chunk&fileId=${encodeURIComponent(fileId)}&start=0&end=65535`);
+      const probeData = await probeRes.json();
+      if (!probeData.ok) {
+        return { supported: false, error: probeData.error || 'chunk unsupported' };
+      }
+
+      const initialData = base64ToUint8Array(probeData.content);
+
+      class GasPdfRangeTransport extends pdfjsLib.PDFDataRangeTransport {
+        constructor(length, initChunk) {
+          super(length, initChunk);
+        }
+        async requestDataRange(begin, end) {
+          try {
+            const inclusiveEnd = Math.max(begin, end - 1);
+            const res = await fetch(`${gasUrl}${sep}action=chunk&fileId=${encodeURIComponent(fileId)}&start=${begin}&end=${inclusiveEnd}`);
+            const data = await res.json();
+            if (!data.ok) {
+              this.abort();
+              return;
+            }
+            const bytes = base64ToUint8Array(data.content);
+            this.onDataRange(begin, bytes);
+          } catch {
+            this.abort();
+          }
+        }
+      }
+
+      const transport = new GasPdfRangeTransport(fileSize, initialData);
+      const pdf = await pdfjsLib.getDocument({
+        range: transport,
+        length: fileSize,
+        rangeChunkSize: 1024 * 1024,
+        disableAutoFetch: true,
+        disableStream: true
+      }).promise;
+
+      await extractPdfDocument(pdf, null, fileName, targetType);
+      return { supported: true };
+    }
+
+    async function loadFileFromDrive(fileId, fileName, mimeType, targetType, fileSize = 0) {
+      const label = targetType === 'textbook' ? '교과서' : '교육과정';
+      const isPdf = (mimeType || '').includes('pdf') || (fileName || '').toLowerCase().endsWith('.pdf');
+      document.getElementById('drive-large-file-help').classList.add('hidden');
+      showToast(`드라이브에서 '${fileName}' (${label}) 불러오는 중...`, 'info');
+
+      try {
+        let textResult = null;
+        let arrayBuffer = null;
+        let resolvedName = fileName;
+
+        if (appState.driveGasUrl) {
+          if (targetType === 'textbook' && isPdf && fileSize > 20 * 1024 * 1024) {
+            const chunkAttempt = await loadLargePdfViaGasChunks(fileId, fileName, fileSize, targetType);
+            if (chunkAttempt.supported) {
+              return;
+            }
+            if (fileSize > 45 * 1024 * 1024) {
+              showLargeFileHelp(fileId, fileName, fileSize);
+              showToast('50MB 초과 대용량 PDF입니다. 왼쪽 안내 패널에서 바로 내려받거나 GAS v4로 업데이트해 주세요.', 'warning');
+              return;
+            }
+          }
+
+          const sep = appState.driveGasUrl.includes('?') ? '&' : '?';
+          const res = await fetch(`${appState.driveGasUrl}${sep}action=read&fileId=${encodeURIComponent(fileId)}`);
+          const data = await res.json();
+          if (!data.ok) {
+            const errMsg = String(data.error || '파일 읽기 실패');
+            if (data.code === 'FILE_TOO_LARGE' || errMsg.includes('최대 파일 크기') || errMsg.toLowerCase().includes('maximum file size')) {
+              showLargeFileHelp(fileId, fileName, fileSize);
+              showToast('50MB 초과 대용량 파일입니다. 왼쪽 안내에 따라 내려받기 후 로컬 PDF로 불러와 주세요.', 'warning');
+              return;
+            }
+            showToast(`파일 불러오기 실패: ${errMsg}`, 'error');
+            return;
+          }
+          if (data.name) resolvedName = data.name;
+          if (data.type === 'text') {
+            textResult = data.content;
+          } else if (data.type === 'base64') {
+            const bytes = base64ToUint8Array(data.content);
+            if ((bytes.length >= 4 && bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46) || isPdf) {
+              arrayBuffer = bytes.buffer;
+            } else {
+              const unpacked = await extractReadableSkillFromBytes(bytes, resolvedName, data.mimeType || mimeType);
+              textResult = unpacked.text;
+            }
+          }
+        } else if (appState.driveApiKey) {
+          if (mimeType === 'application/vnd.google-apps.document') {
+            const url = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}/export?mimeType=text/plain&key=${encodeURIComponent(appState.driveApiKey)}`;
+            const res = await fetch(url);
+            if (!res.ok) {
+              showToast(`파일 불러오기 실패 (HTTP ${res.status})`, 'error');
+              return;
+            }
+            textResult = await res.text();
+          } else {
+            const url = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media&key=${encodeURIComponent(appState.driveApiKey)}`;
+            const res = await fetch(url);
+            if (!res.ok) {
+              showToast(`파일 불러오기 실패 (HTTP ${res.status})`, 'error');
+              return;
+            }
+            const ab = await res.arrayBuffer();
+            const bytes = new Uint8Array(ab);
+            if (bytes.length >= 4 && bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46) {
+              arrayBuffer = ab;
+            } else {
+              const unpacked = await extractReadableSkillFromBytes(bytes, resolvedName, mimeType);
+              textResult = unpacked.text;
+            }
+          }
+        }
+
+        if (textResult !== null) {
+          const targetEl = document.getElementById(targetType === 'textbook' ? 'textbook-content' : 'curriculum-content');
+          targetEl.value = textResult;
+          showToast(`'${resolvedName}' 내용을 ${label} 영역에 불러왔습니다.`, 'success');
+        } else if (arrayBuffer) {
+          if (targetType === 'curriculum') {
+            await loadCurriculumPdfDirectly(arrayBuffer, resolvedName);
+          } else {
+            await extractPdfArrayBuffer(arrayBuffer, resolvedName, targetType);
+          }
+        } else {
+          showToast('지원되지 않는 파일 형식입니다. PDF, Google 문서, TXT 파일을 사용해 주세요.', 'warning');
+        }
+      } catch (err) {
+        const msg = String(err?.message || err || '알 수 없는 오류');
+        if (msg.includes('최대 파일 크기') || msg.toLowerCase().includes('maximum file size')) {
+          showLargeFileHelp(fileId, fileName, fileSize);
+          showToast('50MB 초과 대용량 파일입니다. 왼쪽 안내 패널을 확인해 주세요.', 'warning');
+        } else {
+          showToast(`파일 불러오기 실패: ${msg}`, 'error');
+        }
+      }
+    }
+
+    function updateDriveBadge(folderId) {
+      const badgeText = document.getElementById('drive-badge-text');
+      if (folderId) {
+        const shortId = folderId.length > 10 ? folderId.slice(0, 10) + '...' : folderId;
+        badgeText.textContent = `Drive 폴더: ${shortId}`;
+      } else {
+        badgeText.textContent = '크롬 프로필 연동 준비';
+      }
+    }
+
+    function switchStep(step) {
+      if (step === 3 && !appState.errorConfirmed) {
+        showToast('먼저 2단계에서 교과서 오류 점검 및 수정 확정을 완료해 주세요.', 'warning');
+        return;
+      }
+
+      appState.currentStep = step;
+      [1, 2, 3].forEach((n) => {
+        document.getElementById(`panel-step-${n}`).classList.toggle('hidden', n !== step);
+        const tab = document.getElementById(`tab-step-${n}`);
+        if (n === step) {
+          tab.className = 'step-tab flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition whitespace-nowrap bg-indigo-600 text-white shadow-sm cursor-pointer';
+        } else if (n === 3 && !appState.errorConfirmed) {
+          tab.className = 'step-tab flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition whitespace-nowrap bg-slate-100 text-slate-400 cursor-pointer';
+        } else {
+          tab.className = 'step-tab flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition whitespace-nowrap bg-slate-100 text-slate-700 hover:bg-slate-200 cursor-pointer';
+        }
+      });
+
+      if (step === 3 && appState.skillFolderId && (appState.driveGasUrl || appState.driveApiKey) && appState.driveSkills.length === 0) {
+        fetchDriveSkillFiles(true);
+      }
+
+      updateFilenamePreview();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // =========================================================================
+    // 4. Sample Data, Curriculum Direct PDF & Textbook Bottom-Number PDF Slicing
+    // =========================================================================
+    function loadSampleData() {
+      clearSlicedPdf(true);
+      clearCurriculumPdf(true);
+      // Preserve user's real saved Drive folder ID if already configured
+      if (!appState.driveFolderId) {
+        document.getElementById('drive-folder-id').value = 'SAMPLE_EduTextbook_Folder';
+      }
+      document.getElementById('subject-input').value = '통합사회';
+      document.getElementById('page-from').value = '42';
+      document.getElementById('page-to').value = '45';
+      document.getElementById('title-input').value = '인권보장과헌법';
+
+      document.getElementById('textbook-content').value = `[42쪽] 인권 보장과 헌법
+1. 인권의 의미와 변화 양상
+인권은 인간이면 누구나 태어나면서부터 당연히 가지는 기본적 권리이다. 근대 시민 혁명을 거치며 자유권과 평등권이 확립되었고, 이후 산업화 과정에서 사회적 약자를 보호하기 위한 사회권이 등장하였다.
+한편, 근대 시민 혁명의 대표적인 문서인 프랑스의 '인간과 시민의 권리 선언'은 1879년에 발표되어 천부 인권 사상을 널리 알렸다. (※ 참고: 실제 역사적 연도는 1789년)
+
+[43쪽]
+우리나라 헌법은 제10조에서 인간의 존엄과 가치 및 행복 추구권을 명시하고 있으며, 이를 실현하기 위해 기본권을 보장한다.
+헌법재판소는 법률이 헌법에 위반되는지 여부를 심판하는 위헌 법률 심판과, 국가 권력에 의해 기본권을 침해당한 국민이 직접 구제를 청구하는 헌법소원심판을 담당한다.
+국민은 자신의 기본권이 침해되었을 때 적절한 절차를 통해 구제받을 수 있읍니다.
+
+[44쪽 도표: 대한민국 기본권 유형 비교]
+- 자유권: 국가 권력의 간섭을 받지 않을 권리 (소극적 권리)
+- 평등권: 불합리한 차별을 받지 않을 권리
+- 참정권: 국가의 의사 결정 과정에 참여할 권리
+- 사회권: 인간다운 생활을 보장받을 권리 (그림 설명: 사회권은 18세기 영국 권리장전에서 최초로 헌법에 명시되었다고 도표 주석에 표기됨)
+
+[45쪽 중단원 형성평가]
+1. 인간다운 생활을 할 권리를 보장하기 위해 등장한 기본권은 (          )이다.
+2. 헌법 제10조는 모든 국민은 인간으로서의 존엄과 가치를 가지며, (          )을(를) 가진다고 규정하고 있다.
+3. 기본권 제한의 한계로서 국민의 자유와 권리를 제한하는 경우에도 자유와 권리의 본질적인 내용은 침해할 수 없다. ( O / X )`;
+
+      document.getElementById('curriculum-content').value = `[통합사회 교육과정 성취기준]
+[10통사04-01] 근대 이전과 이후의 인권 보장 양상을 비교하여 인권의 의미와 확장 과정을 설명하고, 현대 사회에서 새롭게 대두되는 인권 문제를 탐구한다.
+[10통사04-02] 헌법의 역할과 기본권 보장의 의미를 이해하고, 일상생활에서 인권이 침해된 사례를 찾아 헌법적 구제 방안을 모색한다.
+
+[교수·학습 및 평가 유의사항]
+- 프랑스 인권 선언(1789), 독일 바이마르 헌법(1919, 최초의 사회권 명시) 등 역사적 사실의 정확성을 유지한다.
+- 평가 문항 출제 시 단순 암기보다 일상 사례에 기본권 유형과 구제 제도를 적용하는 문항을 포함한다.`;
+
+      updateFilenamePreview();
+      showToast('통합사회(42~45쪽) 샘플 데이터가 로드되었습니다. 오류 점검을 시작해 보세요!', 'success');
+    }
+
+    async function loadCurriculumPdfDirectly(arrayBuffer, fileName) {
+      if (appState.curriculumPdf?.blobUrl) {
+        URL.revokeObjectURL(appState.curriculumPdf.blobUrl);
+      }
+
+      const bytes = new Uint8Array(arrayBuffer);
+      let pageCount = 0;
+      try {
+        const pdf = await pdfjsLib.getDocument({ data: arrayBuffer.slice(0) }).promise;
+        pageCount = pdf.numPages;
+      } catch {
+        pageCount = 0;
+      }
+
+      const blob = new Blob([bytes], { type: 'application/pdf' });
+      const blobUrl = URL.createObjectURL(blob);
+      const base64 = bytes.byteLength <= 19 * 1024 * 1024 ? uint8ToBase64(bytes) : null;
+
+      appState.curriculumPdf = {
+        base64,
+        blob,
+        blobUrl,
+        originalName: fileName,
+        pageCount,
+        sizeBytes: bytes.byteLength
+      };
+
+      renderCurriculumPdfCard();
+      document.getElementById('curriculum-drive-panel').classList.add('hidden');
+      showToast(`교육과정 PDF '${fileName}' 불러오기 완료! PDF 파일 그대로 AI 분석에 사용됩니다.`, 'success');
+    }
+
+    function renderCurriculumPdfCard() {
+      const curr = appState.curriculumPdf;
+      const card = document.getElementById('curriculum-pdf-card');
+      const badge = document.getElementById('curriculum-pdf-active-badge');
+      if (!curr) return;
+
+      card.classList.remove('hidden');
+      badge.classList.remove('hidden');
+      const pageLabel = curr.pageCount ? ` (${curr.pageCount}쪽)` : '';
+      document.getElementById('curriculum-pdf-title').textContent = `${curr.originalName}${pageLabel}`;
+      const aiNote = curr.base64
+        ? 'PDF 원본 파일 그대로 제미나이에 직접 전달됨'
+        : '19MB 초과 시 자동으로 텍스트를 추출하여 전달합니다';
+      document.getElementById('curriculum-pdf-meta').textContent = `파일 크기: ${formatFileSize(curr.sizeBytes)}  |  ${aiNote}`;
+      document.getElementById('btn-view-curriculum-pdf').href = curr.blobUrl;
+      if (typeof lucide !== 'undefined') lucide.createIcons();
+    }
+
+    function downloadCurriculumPdf() {
+      const curr = appState.curriculumPdf;
+      if (!curr) return;
+      const fname = buildCurriculumPdfFilename();
+      triggerBlobDownload(curr.blob, fname);
+      showToast(`${fname} (교육과정 PDF 원본) 다운로드 완료`, 'success');
+    }
+
+    function clearCurriculumPdf(silent = false) {
+      if (appState.curriculumPdf?.blobUrl) {
+        URL.revokeObjectURL(appState.curriculumPdf.blobUrl);
+      }
+      appState.curriculumPdf = null;
+      document.getElementById('curriculum-pdf-card').classList.add('hidden');
+      document.getElementById('curriculum-pdf-active-badge').classList.add('hidden');
+      if (!silent) {
+        showToast('교육과정 PDF가 해제되었습니다.', 'info');
+      }
+    }
+
+    async function detectBottomPrintedNumbers(page, maxReasonablePage) {
+      const viewport = page.getViewport({ scale: 1.0 });
+      const content = await page.getTextContent();
+      const bottomLimit = viewport.height * 0.15;
+
+      const bottomItems = content.items
+        .filter(item => item.str && item.str.trim().length > 0 && item.transform && item.transform[5] <= bottomLimit)
+        .sort((a, b) => a.transform[5] - b.transform[5]);
+
+      const standalone = [];
+      const fallback = [];
+
+      for (const item of bottomItems) {
+        const s = item.str.trim();
+        const pure = s.match(/^(?:[-•·pP.\s]*)(\d{1,3})(?:[\s쪽pP.-]*)$/);
+        if (pure) {
+          const n = parseInt(pure[1], 10);
+          if (n >= 1 && n <= maxReasonablePage && !standalone.includes(n)) {
+            standalone.push(n);
+          }
+          continue;
+        }
+        const edgeMatches = [...s.matchAll(/(?:^|\s)(\d{1,3})(?=\s*쪽?(?:$|\s))/g)];
+        for (const m of edgeMatches) {
+          const n = parseInt(m[1], 10);
+          if (n >= 1 && n <= maxReasonablePage && !fallback.includes(n)) {
+            fallback.push(n);
+          }
+        }
+      }
+
+      return standalone.length > 0 ? standalone : fallback;
+    }
+
+    async function resolvePdfRangeByBottomNumbers(pdf, fromVal, toVal) {
+      const totalPages = pdf.numPages;
+      const maxReasonablePage = Math.max(totalPages * 2 + 50, 500);
+      const cache = new Map();
+
+      const getNums = async (pdfPage) => {
+        if (pdfPage < 1 || pdfPage > totalPages) return [];
+        if (cache.has(pdfPage)) return cache.get(pdfPage);
+        const page = await pdf.getPage(pdfPage);
+        const nums = await detectBottomPrintedNumbers(page, maxReasonablePage);
+        cache.set(pdfPage, nums);
+        return nums;
+      };
+
+      const verifyAnchor = async (pdfPage) => {
+        const nums = await getNums(pdfPage);
+        if (!nums.length) return null;
+
+        for (const delta of [1, -1, 2, -2, 3, -3]) {
+          const neighborP = pdfPage + delta;
+          if (neighborP < 1 || neighborP > totalPages) continue;
+          const neighborNums = await getNums(neighborP);
+          for (const a of nums) {
+            for (const b of neighborNums) {
+              if (b - a === delta) {
+                return { pdfPage, printedPage: a, offset: pdfPage - a, pagesPerPdf: 1 };
+              }
+              if (b - a === delta * 2) {
+                return { pdfPage, printedPage: a, offset: pdfPage * 2 - a, pagesPerPdf: 2 };
+              }
+            }
+          }
+        }
+        return null;
+      };
+
+      const candidateSamples = [];
+      const baseGuesses = [
+        Math.min(Math.max(1, fromVal), totalPages),
+        Math.min(totalPages, Math.max(1, Math.round(totalPages * 0.25))),
+        Math.min(totalPages, Math.max(1, Math.round(totalPages * 0.5))),
+        Math.min(totalPages, Math.max(1, Math.round(totalPages * 0.75))),
+        Math.min(totalPages, Math.max(1, fromVal + 15)),
+        Math.min(totalPages, Math.max(1, fromVal + 35))
+      ];
+      for (const g of baseGuesses) {
+        if (!candidateSamples.includes(g)) candidateSamples.push(g);
+      }
+
+      let anchor = null;
+      for (const sampleP of candidateSamples) {
+        anchor = await verifyAnchor(sampleP);
+        if (anchor) break;
+      }
+
+      if (!anchor) {
+        const fallbackStart = Math.min(Math.max(1, fromVal), totalPages);
+        const fallbackEnd = Math.min(Math.max(fallbackStart, toVal), totalPages);
+        return {
+          startPdfPage: fallbackStart,
+          endPdfPage: fallbackEnd,
+          matchedByBottom: false
+        };
+      }
+
+      const estimatePdfPage = (targetPrinted, anc) => {
+        if (anc.pagesPerPdf === 2) {
+          return Math.min(Math.max(1, Math.round((targetPrinted + anc.offset) / 2)), totalPages);
+        }
+        return Math.min(Math.max(1, targetPrinted + anc.offset), totalPages);
+      };
+
+      const findExactOrInterpolated = async (targetPrinted, initialAnchor) => {
+        let curAnchor = initialAnchor;
+        let guess = estimatePdfPage(targetPrinted, curAnchor);
+
+        for (let iter = 0; iter < 5; iter++) {
+          const nums = await getNums(guess);
+          if (nums.includes(targetPrinted)) {
+            return { pdfPage: guess, exact: true, anchor: curAnchor };
+          }
+          const localAnchor = await verifyAnchor(guess);
+          if (localAnchor) {
+            curAnchor = localAnchor;
+            const nextGuess = estimatePdfPage(targetPrinted, curAnchor);
+            if (nextGuess === guess) break;
+            guess = nextGuess;
+          } else {
+            let foundNearby = false;
+            for (const d of [1, -1, 2, -2, 3, -3]) {
+              const pCheck = guess + d;
+              if (pCheck < 1 || pCheck > totalPages) continue;
+              const pNums = await getNums(pCheck);
+              if (pNums.includes(targetPrinted)) {
+                return { pdfPage: pCheck, exact: true, anchor: curAnchor };
+              }
+              const nearAnc = await verifyAnchor(pCheck);
+              if (nearAnc && !foundNearby) {
+                curAnchor = nearAnc;
+                const nextG = estimatePdfPage(targetPrinted, curAnchor);
+                foundNearby = true;
+                if (nextG !== guess) {
+                  guess = nextG;
+                  break;
+                }
+              }
+            }
+            if (!foundNearby) break;
+          }
+        }
+
+        const finalPdfPage = estimatePdfPage(targetPrinted, curAnchor);
+        return { pdfPage: finalPdfPage, exact: false, anchor: curAnchor };
+      };
+
+      const startRes = await findExactOrInterpolated(fromVal, anchor);
+      const endRes = await findExactOrInterpolated(toVal, startRes.anchor);
+
+      let startPdfPage = startRes.pdfPage;
+      let endPdfPage = endRes.pdfPage;
+
+      if (endPdfPage < startPdfPage) {
+        const expectedSpan = startRes.anchor.pagesPerPdf === 2
+          ? Math.floor((toVal - fromVal) / 2)
+          : (toVal - fromVal);
+        endPdfPage = Math.min(totalPages, startPdfPage + Math.max(0, expectedSpan));
+      }
+
+      return {
+        startPdfPage,
+        endPdfPage,
+        matchedByBottom: true,
+        pagesPerPdf: startRes.anchor.pagesPerPdf
+      };
+    }
+
+    async function buildSlicedTextbookPdf(pdf, rawArrayBuffer, startPdfPage, endPdfPage, printedFrom, printedTo) {
+      if (typeof PDFLib === 'undefined') {
+        throw new Error('pdf-lib 라이브러리를 불러오지 못했습니다.');
+      }
+
+      const pageIndices = [];
+      for (let p = startPdfPage; p <= endPdfPage; p++) {
+        pageIndices.push(p - 1);
+      }
+
+      let slicedBytes = null;
+
+      if (rawArrayBuffer) {
+        try {
+          const srcDoc = await PDFLib.PDFDocument.load(rawArrayBuffer, { ignoreEncryption: true });
+          const outDoc = await PDFLib.PDFDocument.create();
+          const copiedPages = await outDoc.copyPages(srcDoc, pageIndices);
+          copiedPages.forEach(pg => outDoc.addPage(pg));
+          slicedBytes = await outDoc.save();
+        } catch {
+          slicedBytes = null;
+        }
+      }
+
+      if (!slicedBytes) {
+        const outDoc = await PDFLib.PDFDocument.create();
+        for (let p = startPdfPage; p <= endPdfPage; p++) {
+          const page = await pdf.getPage(p);
+          const viewport = page.getViewport({ scale: 1.8 });
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.floor(viewport.width);
+          canvas.height = Math.floor(viewport.height);
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          await page.render({ canvasContext: ctx, viewport }).promise;
+
+          const jpegDataUrl = canvas.toDataURL('image/jpeg', 0.88);
+          const jpegBytes = Uint8Array.from(atob(jpegDataUrl.split(',')[1]), c => c.charCodeAt(0));
+          const embeddedImg = await outDoc.embedJpg(jpegBytes);
+          const pdfPage = outDoc.addPage([viewport.width, viewport.height]);
+          pdfPage.drawImage(embeddedImg, { x: 0, y: 0, width: viewport.width, height: viewport.height });
+        }
+        slicedBytes = await outDoc.save();
+      }
+
+      if (appState.slicedTextbookPdf?.blobUrl) {
+        URL.revokeObjectURL(appState.slicedTextbookPdf.blobUrl);
+      }
+
+      const blob = new Blob([slicedBytes], { type: 'application/pdf' });
+      const blobUrl = URL.createObjectURL(blob);
+      const base64 = uint8ToBase64(slicedBytes);
+      const filename = buildSlicedPdfFilename();
+
+      appState.slicedTextbookPdf = {
+        base64,
+        blob,
+        blobUrl,
+        filename,
+        pageCount: endPdfPage - startPdfPage + 1,
+        pdfStart: startPdfPage,
+        pdfEnd: endPdfPage,
+        printedFrom,
+        printedTo,
+        sizeBytes: slicedBytes.byteLength
+      };
+
+      await renderSlicedPdfPreview(pdf, startPdfPage, endPdfPage, printedFrom, printedTo);
+    }
+
+    async function renderSlicedPdfPreview(pdf, startPdfPage, endPdfPage, printedFrom, printedTo) {
+      const card = document.getElementById('sliced-pdf-card');
+      const badge = document.getElementById('textbook-pdf-active-badge');
+      const titleEl = document.getElementById('sliced-pdf-title');
+      const metaEl = document.getElementById('sliced-pdf-meta');
+      const viewBtn = document.getElementById('btn-view-sliced-pdf');
+      const thumbsEl = document.getElementById('sliced-pdf-thumbs');
+      const sliced = appState.slicedTextbookPdf;
+
+      if (!sliced) return;
+
+      card.classList.remove('hidden');
+      badge.classList.remove('hidden');
+      document.getElementById('reslice-hint-row').classList.remove('hidden');
+
+      titleEl.textContent = `${appState.loadedTextbookSource?.fileName || '교과서.pdf'} (${sliced.pageCount}페이지 추출됨)`;
+      metaEl.textContent = `교과서 하단 ${printedFrom}~${printedTo}쪽 → PDF ${startPdfPage}~${endPdfPage}p  |  추출 PDF 크기: ${formatFileSize(sliced.sizeBytes)}  |  그림·도표 포함 PDF 원본 그대로 AI에 전달됨`;
+      viewBtn.href = sliced.blobUrl;
+
+      document.getElementById('manual-pdf-start').value = startPdfPage;
+      document.getElementById('manual-pdf-end').value = endPdfPage;
+      document.getElementById('manual-pdf-start').max = pdf.numPages;
+      document.getElementById('manual-pdf-end').max = pdf.numPages;
+
+      thumbsEl.innerHTML = '';
+      const maxThumbs = Math.min(endPdfPage, startPdfPage + 14);
+      for (let p = startPdfPage; p <= maxThumbs; p++) {
+        const page = await pdf.getPage(p);
+        const vp = page.getViewport({ scale: 0.32 });
+        const wrapper = document.createElement('div');
+        wrapper.className = 'shrink-0 bg-white rounded-xl border border-slate-200 p-1.5 shadow-sm flex flex-col items-center gap-1';
+
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.floor(vp.width);
+        canvas.height = Math.floor(vp.height);
+        canvas.className = 'rounded-lg border border-slate-100 max-h-36 w-auto';
+        await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
+
+        const caption = document.createElement('span');
+        caption.className = 'text-[10px] font-bold text-slate-600';
+        caption.textContent = `PDF ${p}p`;
+
+        wrapper.appendChild(canvas);
+        wrapper.appendChild(caption);
+        thumbsEl.appendChild(wrapper);
+      }
+
+      if (endPdfPage > maxThumbs) {
+        const more = document.createElement('div');
+        more.className = 'shrink-0 w-24 rounded-xl border border-dashed border-indigo-300 bg-white/70 flex items-center justify-center text-xs font-bold text-indigo-600';
+        more.textContent = `+${endPdfPage - maxThumbs}p 더 있음`;
+        thumbsEl.appendChild(more);
+      }
+
+      if (typeof lucide !== 'undefined') lucide.createIcons();
+    }
+
+    function downloadSlicedPdf() {
+      const sliced = appState.slicedTextbookPdf;
+      if (!sliced) return;
+      const fname = buildSlicedPdfFilename();
+      triggerBlobDownload(sliced.blob, fname);
+      showToast(`${fname} (지정 범위 PDF 원본) 다운로드 완료`, 'success');
+    }
+
+    function clearSlicedPdf(silent = false) {
+      if (appState.slicedTextbookPdf?.blobUrl) {
+        URL.revokeObjectURL(appState.slicedTextbookPdf.blobUrl);
+      }
+      appState.slicedTextbookPdf = null;
+      document.getElementById('sliced-pdf-card').classList.add('hidden');
+      document.getElementById('textbook-pdf-active-badge').classList.add('hidden');
+      if (!silent) {
+        showToast('교과서 PDF 원본 모드가 해제되었습니다.', 'info');
+      }
+    }
+
+    async function resliceLoadedTextbookByBottomRange() {
+      const src = appState.loadedTextbookSource;
+      if (!src) {
+        showToast('먼저 교과서 PDF를 불러와 주세요.', 'warning');
+        return;
+      }
+      showToast('새로 입력한 교과서 쪽수(From~To) 범위로 PDF를 다시 추출 중입니다...', 'info');
+      await extractPdfDocument(src.pdf, src.arrayBuffer, src.fileName, 'textbook');
+    }
+
+    async function applyManualPdfPageRange() {
+      const src = appState.loadedTextbookSource;
+      if (!src) return;
+      const total = src.pdf.numPages;
+      let s = parseInt(document.getElementById('manual-pdf-start').value, 10);
+      let e = parseInt(document.getElementById('manual-pdf-end').value, 10);
+      if (isNaN(s) || isNaN(e) || s < 1 || e < s || e > total) {
+        showToast(`올바른 PDF 페이지 범위(1 ~ ${total})를 입력해 주세요.`, 'warning');
+        return;
+      }
+      if (e - s + 1 > 30) {
+        showToast('한 번에 최대 30페이지까지 추출할 수 있습니다.', 'warning');
+        return;
+      }
+
+      const printedFrom = parseInt(document.getElementById('page-from').value, 10) || s;
+      const printedTo = parseInt(document.getElementById('page-to').value, 10) || e;
+      showToast(`PDF ${s}~${e}p 페이지를 다시 자르는 중...`, 'info');
+      await sliceAndPopulateTextbook(src.pdf, src.arrayBuffer, s, e, printedFrom, printedTo, true);
+    }
+
+    async function sliceAndPopulateTextbook(pdf, rawArrayBuffer, startPdfPage, endPdfPage, printedFrom, printedTo, isManual = false) {
+      await buildSlicedTextbookPdf(pdf, rawArrayBuffer, startPdfPage, endPdfPage, printedFrom, printedTo);
+      const count = endPdfPage - startPdfPage + 1;
+      showToast(
+        isManual
+          ? `PDF ${startPdfPage}~${endPdfPage}p (총 ${count}페이지) 원본 추출 완료!`
+          : `교과서 ${printedFrom}~${printedTo}쪽 → PDF ${startPdfPage}~${endPdfPage}p (총 ${count}페이지) PDF 원본 추출 완료!`,
+        'success'
+      );
+    }
+
+    async function extractPdfDocument(pdf, rawArrayBuffer, fileName, targetType) {
+      if (targetType === 'textbook') {
+        appState.loadedTextbookSource = { pdf, arrayBuffer: rawArrayBuffer, fileName };
+
+        const fromVal = parseInt(document.getElementById('page-from').value, 10);
+        const toVal = parseInt(document.getElementById('page-to').value, 10);
+        const validFrom = (!isNaN(fromVal) && fromVal >= 1) ? fromVal : 1;
+        const validTo = (!isNaN(toVal) && toVal >= validFrom) ? toVal : validFrom;
+
+        if (validTo - validFrom + 1 > 30) {
+          showToast('안정적인 PDF 분석을 위해 한 번에 30페이지 이내로 지정해 주세요.', 'warning');
+          return;
+        }
+
+        showToast(`교과서 하단 쪽수(${validFrom}~${validTo}쪽) 위치를 탐색 중입니다...`, 'info');
+        const resolved = await resolvePdfRangeByBottomNumbers(pdf, validFrom, validTo);
+
+        await sliceAndPopulateTextbook(
+          pdf,
+          rawArrayBuffer,
+          resolved.startPdfPage,
+          resolved.endPdfPage,
+          validFrom,
+          validTo,
+          false
+        );
+
+        if (!resolved.matchedByBottom) {
+          showToast('하단 쪽수 텍스트가 감지되지 않아 PDF 페이지 번호로 추출했습니다. 필요 시 아래에서 PDF 페이지를 조정해 주세요.', 'warning');
+        }
+      }
+    }
+
+    async function extractPdfArrayBuffer(arrayBuffer, fileName, targetType) {
+      if (targetType === 'curriculum') {
+        await loadCurriculumPdfDirectly(arrayBuffer, fileName);
+        return;
+      }
+      const copyForPdfLib = arrayBuffer.slice(0);
+      const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+      await extractPdfDocument(pdf, copyForPdfLib, fileName, targetType);
+    }
+
+    async function handleFileUpload(event, targetType) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+
+      const targetEl = document.getElementById(targetType === 'textbook' ? 'textbook-content' : 'curriculum-content');
+      const label = targetType === 'textbook' ? '교과서' : '교육과정';
+
+      try {
+        if (file.name.toLowerCase().endsWith('.pdf') || file.type === 'application/pdf') {
+          showToast(`'${file.name}' (${label} PDF) 불러오는 중...`, 'info');
+          const arrayBuffer = await file.arrayBuffer();
+          await extractPdfArrayBuffer(arrayBuffer, file.name, targetType);
+        } else {
+          if (targetType === 'textbook') clearSlicedPdf(true);
+          if (targetType === 'curriculum') clearCurriculumPdf(true);
+          const ab = await file.arrayBuffer();
+          const unpacked = await extractReadableSkillFromBytes(new Uint8Array(ab), file.name, file.type);
+          targetEl.value = unpacked.text;
+          showToast(`'${file.name}' 내용을 ${label} 영역에 불러왔습니다.`, 'success');
+        }
+      } catch {
+        showToast('파일을 읽는 중 오류가 발생했습니다. 다시 시도해 주세요.', 'error');
+      } finally {
+        event.target.value = '';
+      }
+    }
+
+    // =========================================================================
+    // 5. Gemini API Helper & API Key Management
+    // =========================================================================
+    async function extractPdfTextFallback(pdfBlob, maxPages = 30) {
+      if (!pdfBlob || typeof pdfjsLib === 'undefined') return '';
+      try {
+        const ab = await pdfBlob.arrayBuffer();
+        const pdf = await pdfjsLib.getDocument({ data: ab }).promise;
+        const limit = Math.min(pdf.numPages, maxPages);
+        const chunks = [];
+        for (let p = 1; p <= limit; p++) {
+          const page = await pdf.getPage(p);
+          const tc = await page.getTextContent();
+          const txt = tc.items.map(it => it.str).join(' ').replace(/\s+/g, ' ').trim();
+          if (txt) chunks.push(`[${p}p]\n${txt}`);
+        }
+        return chunks.join('\n\n').slice(0, 35000);
+      } catch {
+        return '';
+      }
+    }
+
+    async function buildCompactPdfBase64(pdfBlob, maxPages = 20) {
+      if (!pdfBlob || typeof pdfjsLib === 'undefined' || typeof PDFLib === 'undefined') return null;
+      try {
+        const ab = await pdfBlob.arrayBuffer();
+        const pdf = await pdfjsLib.getDocument({ data: ab }).promise;
+        const outDoc = await PDFLib.PDFDocument.create();
+        const limit = Math.min(pdf.numPages, maxPages);
+        for (let p = 1; p <= limit; p++) {
+          const page = await pdf.getPage(p);
+          const vp = page.getViewport({ scale: 1.25 });
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.floor(vp.width);
+          canvas.height = Math.floor(vp.height);
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          await page.render({ canvasContext: ctx, viewport: vp }).promise;
+
+          const jpegDataUrl = canvas.toDataURL('image/jpeg', 0.72);
+          const jpegBytes = Uint8Array.from(atob(jpegDataUrl.split(',')[1]), c => c.charCodeAt(0));
+          const embeddedImg = await outDoc.embedJpg(jpegBytes);
+          const pdfPage = outDoc.addPage([vp.width, vp.height]);
+          pdfPage.drawImage(embeddedImg, { x: 0, y: 0, width: vp.width, height: vp.height });
+        }
+        const compactBytes = await outDoc.save();
+        if (compactBytes.byteLength < 11 * 1024 * 1024) {
+          return { base64: uint8ToBase64(compactBytes), sizeBytes: compactBytes.byteLength };
+        }
+        return null;
+      } catch {
+        return null;
+      }
+    }
+
+    async function preparePdfAttachments({ slicedPdf, currPdf, skillPdfBase64, skillName, fromP, toP }) {
+      const MAX_TOTAL_RAW_BYTES = 12 * 1024 * 1024;
+      let usedBytes = 0;
+      const parts = [];
+      const attachmentNotes = [];
+      let attachIdx = 1;
+      let textbookFallbackText = '';
+      let curriculumFallbackText = '';
+      let textbookAttached = false;
+      let curriculumAttached = false;
+
+      if (slicedPdf) {
+        if (slicedPdf.sizeBytes <= 10 * 1024 * 1024 && slicedPdf.base64) {
+          parts.push({ inlineData: { mimeType: 'application/pdf', data: slicedPdf.base64 } });
+          usedBytes += slicedPdf.sizeBytes;
+          textbookAttached = true;
+          attachmentNotes.push(`첨부 PDF #${attachIdx++}: 교과서 지정 범위 원본 (${fromP}~${toP}쪽, ${slicedPdf.pageCount}페이지)`);
+        } else {
+          const compact = await buildCompactPdfBase64(slicedPdf.blob, slicedPdf.pageCount || 20);
+          if (compact && usedBytes + compact.sizeBytes <= MAX_TOTAL_RAW_BYTES) {
+            parts.push({ inlineData: { mimeType: 'application/pdf', data: compact.base64 } });
+            usedBytes += compact.sizeBytes;
+            textbookAttached = true;
+            attachmentNotes.push(`첨부 PDF #${attachIdx++}: 교과서 지정 범위 (${fromP}~${toP}쪽, ${slicedPdf.pageCount}페이지, 최적화됨)`);
+          } else {
+            textbookFallbackText = await extractPdfTextFallback(slicedPdf.blob, 30);
+          }
+        }
+      }
+
+      if (skillPdfBase64) {
+        const approxSkillBytes = Math.ceil(skillPdfBase64.length * 0.75);
+        if (usedBytes + approxSkillBytes <= MAX_TOTAL_RAW_BYTES) {
+          parts.push({ inlineData: { mimeType: 'application/pdf', data: skillPdfBase64 } });
+          usedBytes += approxSkillBytes;
+          attachmentNotes.push(`첨부 PDF #${attachIdx++}: 적용할 스킬 지침 문서 (${skillName || '스킬'})`);
+        }
+      }
+
+      if (currPdf) {
+        if (currPdf.base64 && usedBytes + currPdf.sizeBytes <= MAX_TOTAL_RAW_BYTES) {
+          parts.push({ inlineData: { mimeType: 'application/pdf', data: currPdf.base64 } });
+          usedBytes += currPdf.sizeBytes;
+          curriculumAttached = true;
+          attachmentNotes.push(`첨부 PDF #${attachIdx++}: 과목 교육과정 원본 (${currPdf.originalName})`);
+        } else {
+          curriculumFallbackText = await extractPdfTextFallback(currPdf.blob, 40);
+        }
+      }
+
+      return {
+        parts,
+        attachmentNotes,
+        textbookAttached,
+        curriculumAttached,
+        textbookFallbackText,
+        curriculumFallbackText
+      };
+    }
+
+    function updateGeminiApiBadge() {
+      const btn = document.getElementById('btn-gemini-api-status');
+      const dot = document.getElementById('gemini-api-dot');
+      const txt = document.getElementById('gemini-api-btn-text');
+      if (!btn || !dot || !txt) return;
+
+      if (appState.geminiApiKey && appState.geminiApiKey.trim()) {
+        btn.className = 'inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs sm:text-sm font-semibold transition cursor-pointer';
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+        txt.textContent = 'Gemini API 연결됨';
+      } else {
+        btn.className = 'inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs sm:text-sm font-semibold transition cursor-pointer';
+        dot.className = 'w-2 h-2 rounded-full bg-amber-500';
+        txt.textContent = 'Gemini API 키 설정';
+      }
+    }
+
+    function handleModalBackdropClick(event) {
+      if (event.target && event.target.id === 'gemini-api-modal') {
+        closeGeminiApiModal();
+      }
+    }
+
+    function openGeminiApiModal() {
+      const modal = document.getElementById('gemini-api-modal');
+      const keyInput = document.getElementById('gemini-api-key-input');
+      const modelSelect = document.getElementById('gemini-model-select');
+      const testBox = document.getElementById('gemini-api-test-result');
+
+      keyInput.value = appState.geminiApiKey || '';
+      keyInput.type = 'password';
+      document.getElementById('btn-toggle-gemini-key').textContent = '표시';
+      modelSelect.value = appState.geminiModel || 'gemini-2.5-flash';
+      testBox.classList.add('hidden');
+      modal.classList.remove('hidden');
+      if (typeof lucide !== 'undefined') lucide.createIcons();
+      setTimeout(() => keyInput.focus(), 50);
+    }
+
+    function closeGeminiApiModal() {
+      document.getElementById('gemini-api-modal').classList.add('hidden');
+    }
+
+    function toggleGeminiKeyVisibility() {
+      const input = document.getElementById('gemini-api-key-input');
+      const btn = document.getElementById('btn-toggle-gemini-key');
+      if (input.type === 'password') {
+        input.type = 'text';
+        btn.textContent = '숨김';
+      } else {
+        input.type = 'password';
+        btn.textContent = '표시';
+      }
+    }
+
+    function saveGeminiApiKey() {
+      const key = document.getElementById('gemini-api-key-input').value.trim();
+      const model = document.getElementById('gemini-model-select').value;
+
+      if (!key) {
+        showToast('Gemini API 키를 입력해 주세요.', 'warning');
+        document.getElementById('gemini-api-key-input').focus();
+        return;
+      }
+
+      appState.geminiApiKey = key;
+      appState.geminiModel = model;
+      localStorage.setItem('edu_platform_gemini_api_key', key);
+      localStorage.setItem('edu_platform_gemini_model', model);
+      updateGeminiApiBadge();
+      closeGeminiApiModal();
+      showToast(`Gemini API 키와 모델(${model})이 저장되었습니다.`, 'success');
+    }
+
+    function clearGeminiApiKey() {
+      appState.geminiApiKey = '';
+      appState.geminiModel = 'gemini-2.5-flash';
+      localStorage.removeItem('edu_platform_gemini_api_key');
+      localStorage.removeItem('edu_platform_gemini_model');
+      document.getElementById('gemini-api-key-input').value = '';
+      document.getElementById('gemini-model-select').value = 'gemini-2.5-flash';
+      document.getElementById('gemini-api-test-result').classList.add('hidden');
+      updateGeminiApiBadge();
+      showToast('저장된 Gemini API 키가 삭제되었습니다.', 'info');
+    }
+
+    async function testGeminiApiKey() {
+      const key = document.getElementById('gemini-api-key-input').value.trim();
+      const model = document.getElementById('gemini-model-select').value;
+      const testBox = document.getElementById('gemini-api-test-result');
+      const btn = document.getElementById('btn-test-gemini-key');
+
+      if (!key) {
+        testBox.textContent = '테스트할 Gemini API 키를 먼저 입력해 주세요.';
+        testBox.className = 'rounded-xl p-2.5 text-xs font-medium bg-amber-50 border border-amber-200 text-amber-800';
+        testBox.classList.remove('hidden');
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = '테스트 중...';
+      testBox.classList.add('hidden');
+
+      try {
+        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`;
+        const res = await fetch(apiUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: '연결 테스트입니다. "OK"라고만 답하세요.' }] }]
+          })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data.error?.message || `HTTP ${res.status}`);
+        }
+        testBox.textContent = `연결 성공! (${model}) 이제 [API 키 저장]을 눌러 사용해 주세요.`;
+        testBox.className = 'rounded-xl p-2.5 text-xs font-bold bg-emerald-50 border border-emerald-200 text-emerald-800';
+        testBox.classList.remove('hidden');
+      } catch (err) {
+        testBox.textContent = `연결 실패: ${err.message}`;
+        testBox.className = 'rounded-xl p-2.5 text-xs font-medium bg-rose-50 border border-rose-200 text-rose-800 break-all';
+        testBox.classList.remove('hidden');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '연결 테스트';
+      }
+    }
+
+    async function callGeminiAPI(payload, maxRetries = 3) {
+      const userApiKey = (appState.geminiApiKey || '').trim();
+      const selectedModel = appState.geminiModel || 'gemini-2.5-flash';
+
+      if (!userApiKey) {
+        openGeminiApiModal();
+        throw new Error('Gemini API 키가 설정되지 않았습니다. 우측 상단 [Gemini API 키 설정]에서 키를 입력·저장해 주세요.');
+      }
+
+      const models = Array.from(new Set([selectedModel, 'gemini-2.5-flash', 'gemini-3-flash-preview']));
+      let lastError = null;
+
+      for (const model of models) {
+        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(userApiKey)}`;
+        let delay = 1000;
+
+        for (let attempt = 0; attempt <= maxRetries; attempt++) {
+          try {
+            const response = await fetch(apiUrl, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload)
+            });
+
+            if (!response.ok) {
+              const errData = await response.json().catch(() => ({}));
+              const errMsg = errData.error?.message || `API 요청 실패 (HTTP ${response.status})`;
+              if (response.status === 404 || (response.status === 403 && model !== models[models.length - 1])) {
+                lastError = new Error(errMsg);
+                break;
+              }
+              if (response.status === 401 || response.status === 403 || /permission denied|api key/i.test(errMsg)) {
+                throw new Error(`API 키 권한 오류 (${errMsg}). 우측 상단 [Gemini API 키]에서 키와 모델을 확인해 주세요.`);
+              }
+              throw new Error(errMsg);
+            }
+
+            const result = await response.json();
+            const candidate = result?.candidates?.[0];
+            const resParts = candidate?.content?.parts || [];
+            const text = resParts
+              .filter(p => !p.thought && typeof p.text === 'string')
+              .map(p => p.text)
+              .join('\n')
+              .trim()
+              || resParts
+                .filter(p => typeof p.text === 'string')
+                .map(p => p.text)
+                .join('\n')
+                .trim();
+
+            if (!text) {
+              const blockReason = result?.promptFeedback?.blockReason;
+              const finishReason = candidate?.finishReason;
+              throw new Error(
+                blockReason
+                  ? `AI 안전 필터에 의해 차단되었습니다 (${blockReason})`
+                  : finishReason
+                    ? `AI 응답이 생성되지 않았습니다 (사유: ${finishReason})`
+                    : 'AI 응답 본문이 비어 있습니다.'
+              );
+            }
+            return text;
+          } catch (err) {
+            lastError = err;
+            const isRetryable = /429|500|502|503|504|Failed to fetch|network/i.test(String(err?.message || ''));
+            if (!isRetryable || attempt === maxRetries) {
+              break;
+            }
+            await new Promise(res => setTimeout(res, delay));
+            delay *= 2;
+          }
+        }
+      }
+
+      throw lastError || new Error('AI 호출에 실패했습니다.');
+    }
+
+    // =========================================================================
+    // 6. Step 2: Textbook Error Check (Native PDF Multimodal + Structured JSON)
+    // =========================================================================
+    function startErrorCheckFlow() {
+      const subject = document.getElementById('subject-input').value.trim();
+      const title = document.getElementById('title-input').value.trim();
+      const textbook = document.getElementById('textbook-content').value.trim();
+      const hasPdf = !!appState.slicedTextbookPdf;
+
+      if (!subject) {
+        showToast('과목명을 입력해 주세요.', 'warning');
+        document.getElementById('subject-input').focus();
+        return;
+      }
+      if (!title) {
+        showToast('파일명에 사용할 지정 첫 페이지 상단 제목(10자 이내)을 직접 입력해 주세요.', 'warning');
+        document.getElementById('title-input').focus();
+        return;
+      }
+      if (!hasPdf && !textbook) {
+        showToast('교과서 PDF를 불러오거나 내용을 입력(또는 샘플 데이터 체험)해 주세요.', 'warning');
+        return;
+      }
+      if (!appState.geminiApiKey.trim()) {
+        openGeminiApiModal();
+        showToast('먼저 Gemini API 키를 입력·저장해 주세요.', 'warning');
+        return;
+      }
+
+      switchStep(2);
+      runGeminiErrorCheck();
+    }
+
+    async function runGeminiErrorCheck() {
+      const subject = document.getElementById('subject-input').value.trim();
+      const fromP = document.getElementById('page-from').value.trim();
+      const toP = document.getElementById('page-to').value.trim();
+      const textbook = document.getElementById('textbook-content').value.trim();
+      const curriculumText = document.getElementById('curriculum-content').value.trim();
+      const slicedPdf = appState.slicedTextbookPdf;
+      const currPdf = appState.curriculumPdf;
+
+      document.getElementById('error-loading-state').classList.remove('hidden');
+      document.getElementById('error-results-container').classList.add('hidden');
+      document.getElementById('error-check-status-pill').textContent = 'AI 분석 중...';
+      document.getElementById('error-check-status-pill').className = 'px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-100 text-indigo-700';
+
+      try {
+        const attached = await preparePdfAttachments({
+          slicedPdf,
+          currPdf,
+          skillPdfBase64: null,
+          skillName: '',
+          fromP,
+          toP
+        });
+
+        const modePill = document.getElementById('error-check-mode-pill');
+        modePill.classList.toggle('hidden', !attached.textbookAttached && !attached.curriculumAttached);
+        document.getElementById('error-loading-desc').textContent = attached.textbookAttached
+          ? `추출된 교과서 PDF(${slicedPdf.pageCount}페이지)${attached.curriculumAttached ? ' 및 교육과정 PDF 원본' : ''}을 직접 확인하여 오류를 점검하고 있습니다.`
+          : '평가 문제의 빈칸/공란은 제외하고, 본문 오탈자와 내용·도표·교육과정 일치 여부를 검토하고 있습니다.';
+
+        const systemPrompt = `당신은 대한민국 교과서 검정 및 교열 전문가입니다.
+주어진 교과서 지정 페이지(${fromP}~${toP}쪽)와 교육과정을 대조하여 오류를 정확하게 찾아내야 합니다.
+
+[엄격한 분류 및 판별 규칙]
+1. "경미한 오탈자": 본문, 주석, 설명문의 맞춤법 오류, 옛 표기(예: ~읍니다), 오타 등.
+   ★중요 예외★: 형성평가, 중단원 평가, 활동지의 빈칸/공란('(   )', '____', 네모 빈칸 등)은 학생 학습용 장치이므로 절대 오류로 지적하지 마세요!
+2. "중요한 오류": 역사적 연도·사실 오류, 개념·수식·코드 설명 오류, 교육과정 성취기준과의 불일치, 그림·사진·도표·그래프의 수치 및 레이블 오류.
+
+반드시 지정된 JSON 배열 스키마로만 응답하세요.`;
+
+        const textbookTextFinal = textbook || attached.textbookFallbackText;
+        const curriculumTextFinal = [curriculumText, attached.curriculumFallbackText].filter(Boolean).join('\n\n');
+
+        const parts = [
+          ...attached.parts,
+          {
+            text: `[과목명]: ${subject}
+[지정 교과서 페이지]: ${fromP}쪽 ~ ${toP}쪽
+${attached.attachmentNotes.length ? `[첨부된 PDF 파일]\n${attached.attachmentNotes.join('\n')}\n` : ''}
+${!attached.textbookAttached && textbookTextFinal ? `[교과서 지정 페이지 본문]:\n${textbookTextFinal}\n` : '첨부된 교과서 PDF 원본의 본문, 그림, 도표, 그래프, 수식, 코드를 모두 정밀하게 점검하세요.'}
+${curriculumTextFinal ? `[교육과정 내용]:\n${curriculumTextFinal}` : (attached.curriculumAttached ? '첨부된 교육과정 PDF 원본의 성취기준 및 유의사항과 대조하세요.' : '')}`
+          }
+        ];
+
+        const payload = {
+          contents: [{ parts }],
+          systemInstruction: { parts: [{ text: systemPrompt }] },
+          generationConfig: {
+            responseMimeType: "application/json",
+            responseSchema: {
+              type: "ARRAY",
+              items: {
+                type: "OBJECT",
+                properties: {
+                  page: { type: "STRING", description: "오류가 발견된 페이지 번호 (예: 42쪽)" },
+                  category: { type: "STRING", description: "'경미한 오탈자' 또는 '중요한 오류' 중 하나" },
+                  original: { type: "STRING", description: "교과서 원문(또는 그림/도표) 중 오류가 있는 내용" },
+                  suggestion: { type: "STRING", description: "올바르게 수정한 제안 내용" },
+                  reason: { type: "STRING", description: "오류 판단 근거 및 수정 사유" }
+                },
+                required: ["page", "category", "original", "suggestion", "reason"]
+              }
+            }
+          }
+        };
+
+        const jsonText = await callGeminiAPI(payload);
+        const parsed = JSON.parse(jsonText);
+
+        appState.errors = (Array.isArray(parsed) ? parsed : []).map((item, idx) => ({
+          id: Date.now() + idx,
+          page: item.page || `${fromP}쪽`,
+          category: item.category === '중요한 오류' ? '중요한 오류' : '경미한 오탈자',
+          original: item.original || '',
+          suggestion: item.suggestion || '',
+          reason: item.reason || '',
+          status: '반영'
+        }));
+
+        appState.errorChecked = true;
+        appState.errorConfirmed = false;
+        renderErrorList();
+
+        document.getElementById('error-check-status-pill').textContent = `검출 완료 (${appState.errors.length}건)`;
+        document.getElementById('error-check-status-pill').className = 'px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800';
+        showToast(`교과서 오류 점검 완료! 총 ${appState.errors.length}건의 항목을 확인해 주세요.`, 'success');
+      } catch (err) {
+        showToast(`오류 점검 중 문제가 발생했습니다: ${err.message}`, 'error');
+        document.getElementById('error-check-status-pill').textContent = '점검 오류';
+      } finally {
+        document.getElementById('error-loading-state').classList.add('hidden');
+        document.getElementById('error-results-container').classList.remove('hidden');
+      }
+    }
+
+    function renderErrorList() {
+      const container = document.getElementById('error-list-body');
+      const total = appState.errors.length;
+      const major = appState.errors.filter(e => e.category === '중요한 오류').length;
+      const minor = appState.errors.filter(e => e.category === '경미한 오탈자').length;
+      const approved = appState.errors.filter(e => e.status === '반영').length;
+
+      document.getElementById('stat-total').textContent = total;
+      document.getElementById('stat-major').textContent = major;
+      document.getElementById('stat-minor').textContent = minor;
+      document.getElementById('stat-approved').textContent = approved;
+
+      if (total === 0) {
+        container.innerHTML = `
+          <div class="p-10 text-center space-y-2">
+            <p class="text-sm font-bold text-emerald-700">발견된 오류가 없습니다!</p>
+            <p class="text-xs text-slate-500">아래 '수정 확정 후 스킬 선택(3단계)으로 이동' 버튼을 눌러 바로 학습자료나 고사문제를 제작하실 수 있습니다.</p>
+          </div>`;
+        return;
+      }
+
+      container.innerHTML = appState.errors.map((err, index) => {
+        const isMajor = err.category === '중요한 오류';
+        const badgeClass = isMajor
+          ? 'bg-rose-100 text-rose-700 border-rose-200'
+          : 'bg-amber-100 text-amber-800 border-amber-200';
+        const rowOpacity = err.status === '제외' ? 'opacity-50 bg-slate-50' : 'bg-white';
+
+        return `
+          <div class="p-4 sm:p-5 transition ${rowOpacity}">
+            <div class="flex flex-col md:flex-row md:items-start justify-between gap-4">
+              <div class="flex-1 space-y-3">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="text-xs font-bold text-slate-400">#${index + 1}</span>
+                  <span class="px-2.5 py-0.5 rounded-full text-xs font-bold border ${badgeClass}">${escapeHtml(err.category)}</span>
+                  <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-xs font-semibold">${escapeHtml(err.page)}</span>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div class="rounded-xl bg-rose-50/50 border border-rose-100 p-3">
+                    <p class="text-[11px] font-bold text-rose-600 mb-1">교과서 원문 (편집 가능)</p>
+                    <input type="text" value="${escapeHtml(err.original)}" onchange="updateErrorField(${err.id}, 'original', this.value)" class="w-full bg-white rounded-lg border border-rose-200 px-2.5 py-1.5 text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-rose-400" />
+                  </div>
+                  <div class="rounded-xl bg-emerald-50/50 border border-emerald-100 p-3">
+                    <p class="text-[11px] font-bold text-emerald-700 mb-1">수정 제안 (편집 가능)</p>
+                    <input type="text" value="${escapeHtml(err.suggestion)}" onchange="updateErrorField(${err.id}, 'suggestion', this.value)" class="w-full bg-white rounded-lg border border-emerald-200 px-2.5 py-1.5 text-xs sm:text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+                  </div>
+                </div>
+
+                <p class="text-xs text-slate-600 flex items-start gap-1.5">
+                  <span class="font-bold text-slate-700 shrink-0">사유:</span>
+                  <span>${escapeHtml(err.reason)}</span>
+                </p>
+              </div>
+
+              <div class="flex md:flex-col items-center gap-1.5 shrink-0">
+                ${['반영', '보류', '제외'].map(st => {
+                  const active = err.status === st;
+                  const activeColors = {
+                    '반영': 'bg-emerald-600 text-white border-emerald-600',
+                    '보류': 'bg-amber-500 text-white border-amber-500',
+                    '제외': 'bg-slate-600 text-white border-slate-600'
+                  };
+                  const cls = active ? activeColors[st] : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-100';
+                  return `<button onclick="setErrorStatus(${err.id}, '${st}')" class="w-20 py-1.5 rounded-lg border text-xs font-bold transition cursor-pointer ${cls}">${st}</button>`;
+                }).join('')}
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function setErrorStatus(id, status) {
+      const target = appState.errors.find(e => e.id === id);
+      if (target) {
+        target.status = status;
+        renderErrorList();
+      }
+    }
+
+    function setAllErrorStatus(status) {
+      appState.errors.forEach(e => { e.status = status; });
+      renderErrorList();
+    }
+
+    function updateErrorField(id, field, newVal) {
+      const target = appState.errors.find(e => e.id === id);
+      if (target) target[field] = newVal;
+    }
+
+    function addManualErrorRow() {
+      const fromP = document.getElementById('page-from').value.trim() || '1';
+      appState.errors.push({
+        id: Date.now(),
+        page: `${fromP}쪽`,
+        category: '중요한 오류',
+        original: '',
+        suggestion: '',
+        reason: '교사 직접 검토 추가 항목',
+        status: '반영'
+      });
+      renderErrorList();
+      showToast('수동 오류 항목이 추가되었습니다. 원문과 수정 제안을 입력해 주세요.', 'info');
+    }
+
+    function confirmErrorsAndProceed() {
+      appState.errorConfirmed = true;
+      document.getElementById('step2-done-badge').classList.remove('hidden');
+      document.getElementById('step3-lock-icon').classList.add('hidden');
+      document.getElementById('error-check-status-pill').textContent = '수정 확정됨';
+      document.getElementById('error-check-status-pill').className = 'px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-700';
+
+      const approvedCount = appState.errors.filter(e => e.status === '반영').length;
+      const tbNote = appState.slicedTextbookPdf ? ` · 교과서 PDF(${appState.slicedTextbookPdf.pageCount}p)` : '';
+      const currNote = appState.curriculumPdf ? ` · 교육과정 PDF` : '';
+      document.getElementById('step3-context-summary').textContent =
+        `확정된 오류 수정 사항(${approvedCount}건)${tbNote}${currNote}이(가) 구글 드라이브 스킬 실행에 자동 반영됩니다.`;
+
+      showToast('오류 점검이 확정되었습니다! 구글 드라이브에서 스킬을 불러와 실행하세요.', 'success');
+      switchStep(3);
+    }
+
+    // =========================================================================
+    // 7. Step 3: Google Drive Skill Loader & Runner (Supports Shared Skills)
+    // =========================================================================
+    async function fetchDriveSkillFiles(silentIfEmpty = false) {
+      const rawInput = document.getElementById('skill-folder-id').value.trim();
+      const target = parseDriveTarget(rawInput);
+
+      if (target.kind === 'none' || !target.id) {
+        if (!silentIfEmpty) {
+          showToast('구글 드라이브 스킬 폴더 링크(또는 폴더 ID, 공유된 스킬 파일 링크)를 입력해 주세요.', 'warning');
+          document.getElementById('skill-folder-id').focus();
+        }
+        return;
+      }
+
+      if (!appState.driveGasUrl && !appState.driveApiKey) {
+        showToast('먼저 1단계 [연동 설정]에서 Apps Script URL 또는 Google Drive API 키를 입력해 주세요.', 'warning');
+        return;
+      }
+
+      if (appState.driveGasUrl) {
+        const check = validateGasUrl(appState.driveGasUrl);
+        if (!check.valid) {
+          showToast(check.message, 'error');
+          return;
+        }
+      }
+
+      const btn = document.getElementById('btn-fetch-skills');
+      btn.disabled = true;
+      btn.innerHTML = `<span class="animate-pulse">드라이브 스킬 불러오는 중...</span>`;
+
+      try {
+        if (target.kind === 'file') {
+          const loaded = await fetchSkillContentFromDrive(target.id, '드라이브 공유 스킬', target.mimeHint || '');
+          const singleSkill = {
+            id: `drive_${target.id}`,
+            driveFileId: target.id,
+            name: loaded.name || '드라이브 공유 스킬',
+            mimeType: loaded.mimeType || target.mimeHint || '',
+            formatLabel: loaded.formatLabel || '',
+            size: 0,
+            outputType: inferOutputTypeFromSkillName(loaded.name || '스킬'),
+            prompt: loaded.text || '',
+            pdfBase64: loaded.pdfBase64 || null,
+            loaded: true
+          };
+          appState.driveSkills = [singleSkill];
+          appState.skillFolderId = rawInput;
+          localStorage.setItem('edu_platform_skill_folder_id', rawInput);
+          setSkillFolderLock(true);
+          renderDriveSkillsList();
+          await selectDriveSkill(singleSkill.id);
+          showToast(`'${singleSkill.name}' (${singleSkill.formatLabel || '스킬'}) 불러오기 완료!`, 'success');
+          return;
+        }
+
+        document.getElementById('skill-folder-id').value = target.id;
+        appState.skillFolderId = target.id;
+        localStorage.setItem('edu_platform_skill_folder_id', target.id);
+        setSkillFolderLock(true);
+
+        const files = await listFilesFromDriveFolder(target.id);
+        appState.driveSkills = files.map(f => ({
+          id: `drive_${f.id}`,
+          driveFileId: f.id,
+          name: f.name,
+          mimeType: f.mimeType || '',
+          formatLabel: '',
+          size: Number(f.size || 0),
+          outputType: inferOutputTypeFromSkillName(f.name),
+          prompt: '',
+          pdfBase64: null,
+          loaded: false
+        }));
+
+        renderDriveSkillsList();
+        document.getElementById('skill-filter-box').classList.toggle('hidden', files.length <= 5);
+        if (!silentIfEmpty) {
+          showToast(`구글 드라이브 스킬 폴더에서 ${files.length}개의 스킬 파일을 불러왔습니다.`, 'success');
+        }
+      } catch (err) {
+        if (!silentIfEmpty) {
+          showToast(`드라이브 스킬 불러오기 실패: ${err.message}`, 'error');
+        }
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = `<i data-lucide="cloud-download" class="w-4 h-4"></i><span>구글 드라이브 스킬 파일 불러오기</span>`;
+        if (typeof lucide !== 'undefined') lucide.createIcons();
+      }
+    }
+
+    function getSkillBadgeHtml(skill) {
+      const lower = (skill.name || '').toLowerCase();
+      const mime = (skill.mimeType || '').toLowerCase();
+      if (lower.endsWith('.skill') || lower.endsWith('.zip') || mime.includes('zip')) {
+        return `<span class="px-1.5 py-0.5 rounded bg-purple-100 text-purple-700 text-[10px] font-bold shrink-0">SKILL</span>`;
+      }
+      if (lower.endsWith('.docx') || mime.includes('wordprocessingml')) {
+        return `<span class="px-1.5 py-0.5 rounded bg-sky-100 text-sky-700 text-[10px] font-bold shrink-0">DOCX</span>`;
+      }
+      if (lower.endsWith('.pdf') || mime.includes('pdf')) {
+        return `<span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[10px] font-bold shrink-0">PDF</span>`;
+      }
+      if (mime.includes('google-apps.document')) {
+        return `<span class="px-1.5 py-0.5 rounded bg-blue-100 text-blue-700 text-[10px] font-bold shrink-0">GDOC</span>`;
+      }
+      return `<span class="px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700 text-[10px] font-bold shrink-0">SKILL</span>`;
+    }
+
+    function renderDriveSkillsList() {
+      const listEl = document.getElementById('drive-skills-list');
+      const countEl = document.getElementById('drive-skills-count');
+      const filterText = (document.getElementById('skill-filter-input')?.value || '').trim().toLowerCase();
+
+      const filtered = appState.driveSkills.filter(s => !filterText || s.name.toLowerCase().includes(filterText));
+      countEl.textContent = `${filtered.length}개`;
+
+      if (appState.driveSkills.length === 0) {
+        listEl.innerHTML = `
+          <div class="rounded-xl border border-dashed border-slate-300 bg-slate-50/70 p-5 text-center space-y-1.5">
+            <p class="text-xs font-bold text-slate-600">불러온 구글 드라이브 스킬이 없습니다</p>
+            <p class="text-[11px] text-slate-500 leading-relaxed">
+              위 칸에 스킬 폴더 링크(또는 스킬 공유 파일 링크)를 입력하고 <strong>[구글 드라이브 스킬 파일 불러오기]</strong>를 눌러주세요.
+            </p>
+          </div>`;
+        return;
+      }
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = `<p class="text-xs text-slate-400 text-center py-4">검색어와 일치하는 스킬 파일이 없습니다.</p>`;
+        return;
+      }
+
+      listEl.innerHTML = filtered.map(skill => {
+        const isSelected = appState.selectedSkill && appState.selectedSkill.id === skill.id;
+        const borderCls = isSelected
+          ? 'border-2 border-indigo-600 bg-indigo-50/50'
+          : 'border border-slate-200 bg-white hover:border-indigo-300';
+
+        return `
+          <div onclick="selectDriveSkill('${skill.id}')" class="p-3 rounded-xl transition cursor-pointer ${borderCls}">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5 min-w-0">
+                ${getSkillBadgeHtml(skill)}
+                <span class="text-xs font-bold text-slate-900 truncate" title="${escapeHtml(skill.name)}">${escapeHtml(skill.name)}</span>
+              </div>
+              <span class="text-[10px] font-mono text-indigo-700 font-semibold shrink-0">..._${escapeHtml(skill.outputType)}.docx</span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function fetchSkillContentFromDrive(fileId, fileName, mimeType) {
+      if (appState.driveGasUrl) {
+        const sep = appState.driveGasUrl.includes('?') ? '&' : '?';
+        const res = await fetch(`${appState.driveGasUrl}${sep}action=read&fileId=${encodeURIComponent(fileId)}`);
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error || '파일 읽기 실패');
+        const resolvedName = data.name || fileName;
+        const resolvedMime = data.mimeType || mimeType || '';
+
+        if (data.type === 'text') {
+          const textVal = String(data.content || '');
+          if (textVal.startsWith('PK\x03\x04') || (textVal.match(/\uFFFD/g) || []).length > 8) {
+            throw new Error('압축/바이너리 스킬 파일이 구버전 GAS에서 텍스트로 변환되어 깨졌습니다. 1단계 [연동 설정]에서 GAS v4 코드로 업데이트 후 새 버전 배포해 주세요.');
+          }
+          const formatted = formatPossibleSkillJson(textVal);
+          return {
+            name: resolvedName,
+            mimeType: resolvedMime,
+            text: formatted,
+            pdfBase64: null,
+            formatLabel: resolvedMime.includes('google-apps.document') ? 'Google 문서' : 'TEXT'
+          };
+        }
+
+        if (data.type === 'base64') {
+          const bytes = base64ToUint8Array(data.content);
+          const unpacked = await extractReadableSkillFromBytes(bytes, resolvedName, resolvedMime);
+          return {
+            name: resolvedName,
+            mimeType: unpacked.pdfBase64 ? 'application/pdf' : resolvedMime,
+            text: unpacked.text,
+            pdfBase64: unpacked.pdfBase64,
+            formatLabel: unpacked.formatLabel
+          };
+        }
+      } else if (appState.driveApiKey) {
+        if (mimeType === 'application/vnd.google-apps.document') {
+          const url = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}/export?mimeType=text/plain&key=${encodeURIComponent(appState.driveApiKey)}`;
+          const res = await fetch(url);
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          return { name: fileName, mimeType, text: await res.text(), pdfBase64: null, formatLabel: 'Google 문서' };
+        }
+        const url = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media&key=${encodeURIComponent(appState.driveApiKey)}`;
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const ab = await res.arrayBuffer();
+        const unpacked = await extractReadableSkillFromBytes(new Uint8Array(ab), fileName, mimeType);
+        return {
+          name: fileName,
+          mimeType: unpacked.pdfBase64 ? 'application/pdf' : mimeType,
+          text: unpacked.text,
+          pdfBase64: unpacked.pdfBase64,
+          formatLabel: unpacked.formatLabel
+        };
+      }
+      throw new Error('드라이브 연동 설정이 없습니다.');
+    }
+
+    async function selectDriveSkill(skillId) {
+      const skill = appState.driveSkills.find(s => s.id === skillId);
+      if (!skill) return;
+
+      appState.selectedSkill = skill;
+      renderDriveSkillsList();
+
+      const panel = document.getElementById('selected-skill-panel');
+      const nameLabel = document.getElementById('selected-skill-name-label');
+      const formatBadge = document.getElementById('selected-skill-format-badge');
+      const outputTypeInput = document.getElementById('selected-skill-output-type');
+      const pdfBadge = document.getElementById('selected-skill-pdf-badge');
+      const editor = document.getElementById('skill-prompt-editor');
+      const runLabel = document.getElementById('btn-run-skill-label');
+
+      panel.classList.remove('hidden');
+      nameLabel.textContent = skill.name;
+      outputTypeInput.value = skill.outputType;
+      runLabel.textContent = `'${skill.name}' 스킬 실행 (${skill.outputType} 생성)`;
+      updateFilenamePreview();
+
+      if (!skill.loaded) {
+        editor.classList.remove('hidden');
+        pdfBadge.classList.add('hidden');
+        formatBadge.classList.add('hidden');
+        editor.value = '구글 드라이브에서 스킬 파일을 해독하여 불러오는 중...';
+        editor.disabled = true;
+        try {
+          const loaded = await fetchSkillContentFromDrive(skill.driveFileId, skill.name, skill.mimeType);
+          skill.prompt = loaded.text || '';
+          skill.pdfBase64 = loaded.pdfBase64 || null;
+          skill.formatLabel = loaded.formatLabel || '';
+          skill.loaded = true;
+          showToast(`'${skill.name}' (${skill.formatLabel || '스킬'}) 불러오기 완료!`, 'success');
+        } catch (err) {
+          editor.value = '';
+          showToast(`스킬 불러오기 실패: ${err.message}`, 'error');
+        } finally {
+          editor.disabled = false;
+        }
+      }
+
+      if (skill.formatLabel) {
+        formatBadge.textContent = skill.formatLabel;
+        formatBadge.classList.remove('hidden');
+      } else {
+        formatBadge.classList.add('hidden');
+      }
+
+      if (skill.pdfBase64) {
+        pdfBadge.classList.remove('hidden');
+        editor.classList.add('hidden');
+      } else {
+        pdfBadge.classList.add('hidden');
+        editor.classList.remove('hidden');
+        editor.value = skill.prompt || '';
+      }
+
+      renderSkillOutput(appState.skillOutputs[skill.id] || '');
+    }
+
+    function handleSelectedSkillOutputTypeChange(val) {
+      if (!appState.selectedSkill) return;
+      const cleaned = sanitizeFilePart(val, 15) || '자료';
+      appState.selectedSkill.outputType = cleaned;
+      document.getElementById('btn-run-skill-label').textContent = `'${appState.selectedSkill.name}' 스킬 실행 (${cleaned} 생성)`;
+      renderDriveSkillsList();
+      updateFilenamePreview();
+    }
+
+    async function runSelectedDriveSkill() {
+      const skill = appState.selectedSkill;
+      if (!skill) {
+        showToast('먼저 왼쪽에서 실행할 구글 드라이브 스킬을 선택해 주세요.', 'warning');
+        return;
+      }
+
+      const skillInstructions = document.getElementById('skill-prompt-editor').value.trim();
+      if (!skill.pdfBase64 && !skillInstructions) {
+        showToast('선택된 스킬의 지침 내용이 비어 있습니다.', 'warning');
+        return;
+      }
+
+      const skillType = skill.outputType || inferOutputTypeFromSkillName(skill.name);
+      const subject = document.getElementById('subject-input').value.trim() || '과목명';
+      const title = document.getElementById('title-input').value.trim() || '단원제목';
+      const fromP = document.getElementById('page-from').value.trim() || '1';
+      const toP = document.getElementById('page-to').value.trim() || fromP;
+      const textbook = document.getElementById('textbook-content').value.trim();
+      const curriculumText = document.getElementById('curriculum-content').value.trim();
+      const slicedPdf = appState.slicedTextbookPdf;
+      const currPdf = appState.curriculumPdf;
+
+      const approvedErrors = appState.errors.filter(e => e.status === '반영');
+      const errorCorrectionBlock = approvedErrors.length > 0
+        ? approvedErrors.map((e, i) => `${i + 1}. [${e.page} / ${e.category}] 원문: "${e.original}" -> 수정 반영: "${e.suggestion}" (사유: ${e.reason})`).join('\n')
+        : '확정된 오류 수정 사항 없음 (원문 그대로 활용)';
+
+      document.getElementById('btn-run-skill').disabled = true;
+      document.getElementById('skill-error-banner').classList.add('hidden');
+      document.getElementById('skill-empty-state').classList.add('hidden');
+      document.getElementById('skill-output-content').classList.add('hidden');
+      document.getElementById('skill-loading-state').classList.remove('hidden');
+      document.getElementById('skill-loading-title').textContent = `'${skill.name}' 스킬로 ${skillType}을(를) 작성 중입니다...`;
+      document.getElementById('skill-loading-desc').textContent = '교과서·교육과정 자료와 스킬 지침을 안전하게 준비하여 AI에 전달하고 있습니다.';
+
+      try {
+        const attached = await preparePdfAttachments({
+          slicedPdf,
+          currPdf,
+          skillPdfBase64: skill.pdfBase64,
+          skillName: skill.name,
+          fromP,
+          toP
+        });
+
+        const textbookTextFinal = textbook || attached.textbookFallbackText;
+        const curriculumTextFinal = [curriculumText, attached.curriculumFallbackText].filter(Boolean).join('\n\n');
+
+        if (!attached.textbookAttached && !textbookTextFinal) {
+          throw new Error('전달할 교과서 자료가 비어 있습니다. 1단계에서 교과서 PDF 또는 내용을 먼저 불러와 주세요.');
+        }
+
+        document.getElementById('skill-loading-desc').textContent =
+          `제미나이 AI가 ${attached.textbookAttached ? '교과서 PDF 원본' : '교과서 본문'}${attached.curriculumAttached ? ' 및 교육과정 PDF' : ''}을 바탕으로 ${skillType}을(를) 생성 중입니다...`;
+
+        const parts = [
+          ...attached.parts,
+          {
+            text: `[과목명]: ${subject}
+[단원/제목]: ${title} (${fromP}~${toP}쪽)
+${attached.attachmentNotes.length ? `[첨부된 PDF 파일]\n${attached.attachmentNotes.join('\n')}\n` : ''}
+${!skill.pdfBase64 ? `[적용할 스킬 지침 (${skill.name})]:\n${skillInstructions}\n` : '첨부된 스킬 지침 PDF 문서의 요구사항을 최우선으로 준수하세요.\n'}
+[필수 반영할 교과서 오류 수정 확정 내역]:
+${errorCorrectionBlock}
+${!attached.textbookAttached && textbookTextFinal ? `\n[교과서 지정 페이지 내용]:\n${textbookTextFinal}` : ''}
+${curriculumTextFinal ? `\n[교육과정 내용]:\n${curriculumTextFinal}` : ''}
+
+위 스킬 지침과 첨부된 교과서·교육과정 자료를 바탕으로 깔끔한 마크다운(#, ##, -, 1., 표 등) 형식의 완성된 ${skillType} 문서를 작성해 주세요.`
+          }
+        ];
+
+        const generatedText = await callGeminiAPI({
+          contents: [{ parts }],
+          systemInstruction: {
+            parts: [{ text: '당신은 대한민국 중·고등학교 교사를 지원하는 전문 교수-학습 자료 및 평가 문항 개발 AI입니다. 구글 드라이브에서 불러온 스킬 지침을 최우선으로 준수하여 정확하고 구조화된 한국어 문서를 작성합니다.' }]
+          },
+          generationConfig: {
+            maxOutputTokens: 8192
+          }
+        });
+
+        appState.skillOutputs[skill.id] = generatedText;
+        renderSkillOutput(generatedText);
+
+        const fname = buildDocxFilename(skillType);
+        addHistoryItem(fname, skill.name);
+        showToast(`${skillType} 생성이 완료되었습니다! (.docx 다운로드 가능)`, 'success');
+      } catch (err) {
+        const errMsg = err?.message || '알 수 없는 오류가 발생했습니다.';
+        document.getElementById('skill-error-message').textContent = errMsg;
+        document.getElementById('skill-error-banner').classList.remove('hidden');
+        if (typeof lucide !== 'undefined') lucide.createIcons();
+        showToast(`스킬 실행 중 오류가 발생했습니다: ${errMsg}`, 'error');
+        renderSkillOutput(appState.skillOutputs[skill.id] || '');
+      } finally {
+        document.getElementById('btn-run-skill').disabled = false;
+        document.getElementById('skill-loading-state').classList.add('hidden');
+      }
+    }
+
+    function renderSkillOutput(markdownText) {
+      const emptyEl = document.getElementById('skill-empty-state');
+      const contentEl = document.getElementById('skill-output-content');
+      const copyBtn = document.getElementById('btn-copy-output');
+      const dlBtn = document.getElementById('btn-download-skill-docx');
+
+      if (!markdownText) {
+        emptyEl.classList.remove('hidden');
+        contentEl.classList.add('hidden');
+        copyBtn.disabled = true;
+        dlBtn.disabled = true;
+        return;
+      }
+
+      emptyEl.classList.add('hidden');
+      contentEl.classList.remove('hidden');
+      contentEl.innerHTML = simpleMarkdownToHtml(markdownText);
+      copyBtn.disabled = false;
+      dlBtn.disabled = false;
+    }
+
+    function formatInlineMarkdown(rawLine) {
+      return escapeHtml(rawLine)
+        .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+        .replace(/`([^`]+)`/g, '<code class="bg-slate-100 px-1 py-0.5 rounded text-xs font-mono text-indigo-700">$1</code>');
+    }
+
+    function simpleMarkdownToHtml(md) {
+      const lines = String(md || '').split('\n');
+      let html = '';
+      let listType = null; // 'ul' | 'ol' | null
+      let tableRows = [];
+
+      const closeList = () => {
+        if (listType) {
+          html += `</${listType}>`;
+          listType = null;
+        }
+      };
+
+      const flushTable = () => {
+        if (!tableRows.length) return;
+        const parsed = tableRows.map(r => r.replace(/^\||\|$/g, '').split('|').map(c => c.trim()));
+        const isSepRow = (cells) => cells.every(c => /^:?-{2,}:?$/.test(c));
+        let tHtml = '<div class="overflow-x-auto"><table>';
+        let bodyStart = 0;
+
+        if (parsed.length >= 2 && isSepRow(parsed[1])) {
+          tHtml += '<thead><tr>' + parsed[0].map(c => `<th>${formatInlineMarkdown(c)}</th>`).join('') + '</tr></thead><tbody>';
+          bodyStart = 2;
+        } else {
+          tHtml += '<tbody>';
+        }
+        for (let i = bodyStart; i < parsed.length; i++) {
+          if (isSepRow(parsed[i])) continue;
+          tHtml += '<tr>' + parsed[i].map(c => `<td>${formatInlineMarkdown(c)}</td>`).join('') + '</tr>';
+        }
+        tHtml += '</tbody></table></div>';
+        html += tHtml;
+        tableRows = [];
+      };
+
+      for (const rawLine of lines) {
+        const trimmed = rawLine.trim();
+
+        if (/^\|.+\|$/.test(trimmed)) {
+          closeList();
+          tableRows.push(trimmed);
+          continue;
+        } else {
+          flushTable();
+        }
+
+        if (/^-{3,}$/.test(trimmed) || /^\*{3,}$/.test(trimmed)) {
+          closeList();
+          html += '<hr />';
+        } else if (trimmed.startsWith('### ')) {
+          closeList();
+          html += `<h3>${formatInlineMarkdown(trimmed.slice(4))}</h3>`;
+        } else if (trimmed.startsWith('## ')) {
+          closeList();
+          html += `<h2>${formatInlineMarkdown(trimmed.slice(3))}</h2>`;
+        } else if (trimmed.startsWith('# ')) {
+          closeList();
+          html += `<h1>${formatInlineMarkdown(trimmed.slice(2))}</h1>`;
+        } else if (trimmed.startsWith('> ')) {
+          closeList();
+          html += `<blockquote>${formatInlineMarkdown(trimmed.slice(2))}</blockquote>`;
+        } else if (/^[-*]\s+/.test(trimmed)) {
+          if (listType !== 'ul') { closeList(); html += '<ul>'; listType = 'ul'; }
+          html += `<li>${formatInlineMarkdown(trimmed.replace(/^[-*]\s+/, ''))}</li>`;
+        } else if (/^\d+\.\s+/.test(trimmed)) {
+          if (listType !== 'ol') { closeList(); html += '<ol>'; listType = 'ol'; }
+          html += `<li>${formatInlineMarkdown(trimmed.replace(/^\d+\.\s+/, ''))}</li>`;
+        } else if (trimmed === '') {
+          closeList();
+        } else {
+          closeList();
+          html += `<p>${formatInlineMarkdown(trimmed)}</p>`;
+        }
+      }
+
+      flushTable();
+      closeList();
+      return html;
+    }
+
+    async function copySkillOutput() {
+      const skill = appState.selectedSkill;
+      if (!skill) return;
+      const text = appState.skillOutputs[skill.id];
+      if (!text) return;
+      await copyTextToClipboard(text);
+      showToast('생성된 문서 내용이 클립보드에 복사되었습니다.', 'success');
+    }
+
+    function addHistoryItem(filename, type) {
+      const timeStr = new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
+      appState.generatedHistory.unshift({ filename, type, timeStr });
+      const listEl = document.getElementById('generated-history-list');
+      listEl.innerHTML = appState.generatedHistory.map(item => `
+        <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+          <div class="min-w-0">
+            <p class="font-mono font-semibold text-slate-800 truncate">${escapeHtml(item.filename)}</p>
+            <p class="text-[10px] text-slate-400">${item.timeStr} · ${escapeHtml(item.type)}</p>
+          </div>
+          <span class="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-700 text-[10px] font-bold shrink-0">준비됨</span>
+        </div>
+      `).join('');
+    }
+
+    // =========================================================================
+    // 8. Real .docx Generation & Download (Supports Headings, Lists & Tables)
+    // =========================================================================
+    function triggerBlobDownload(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    async function downloadErrorDocx() {
+      const filename = buildDocxFilename('오류');
+      const subject = document.getElementById('subject-input').value.trim() || '과목명';
+      const title = document.getElementById('title-input').value.trim() || '제목';
+      const fromP = document.getElementById('page-from').value.trim();
+      const toP = document.getElementById('page-to').value.trim();
+
+      try {
+        if (typeof docx === 'undefined') throw new Error('docx library not loaded');
+
+        const { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, WidthType, HeadingLevel } = docx;
+
+        const tableRows = [
+          new TableRow({
+            tableHeader: true,
+            children: ['번호', '쪽', '오류 유형', '교과서 원문', '수정 제안', '처리 상태'].map(header =>
+              new TableCell({
+                shading: { fill: 'EEF2FF' },
+                children: [new Paragraph({ children: [new TextRun({ text: header, bold: true, size: 20 })] })]
+              })
+            )
+          }),
+          ...appState.errors.map((e, idx) => new TableRow({
+            children: [
+              String(idx + 1),
+              e.page,
+              e.category,
+              e.original,
+              `${e.suggestion}\n(사유: ${e.reason})`,
+              e.status
+            ].map(val => new TableCell({
+              children: [new Paragraph({ children: [new TextRun({ text: String(val || ''), size: 19 })] })]
+            }))
+          }))
+        ];
+
+        const doc = new Document({
+          sections: [{
+            children: [
+              new Paragraph({
+                text: `[${subject}] 교과서 오류 점검 보고서`,
+                heading: HeadingLevel.HEADING_1,
+                spacing: { after: 200 }
+              }),
+              new Paragraph({
+                children: [
+                  new TextRun({ text: `단원/제목: ${title}  |  점검 범위: ${fromP}쪽 ~ ${toP}쪽  |  작성일: ${new Date().toLocaleDateString('ko-KR')}`, size: 20, color: '475569' })
+                ],
+                spacing: { after: 300 }
+              }),
+              appState.errors.length > 0
+                ? new Table({
+                    width: { size: 100, type: WidthType.PERCENTAGE },
+                    rows: tableRows
+                  })
+                : new Paragraph({ text: '검출된 오류가 없습니다.' })
+            ]
+          }]
+        });
+
+        const blob = await Packer.toBlob(doc);
+        triggerBlobDownload(blob, filename);
+        addHistoryItem(filename, '오류 점검');
+        showToast(`${filename} 파일이 다운로드되었습니다.`, 'success');
+      } catch {
+        showToast('DOCX 생성 중 오류가 발생했습니다.', 'error');
+      }
+    }
+
+    async function downloadSkillDocx() {
+      const skill = appState.selectedSkill;
+      if (!skill) return;
+      const skillType = skill.outputType || inferOutputTypeFromSkillName(skill.name);
+      const filename = buildDocxFilename(skillType);
+      const content = appState.skillOutputs[skill.id];
+      if (!content) return;
+
+      const subject = document.getElementById('subject-input').value.trim() || '과목명';
+      const title = document.getElementById('title-input').value.trim() || '제목';
+      const fromP = document.getElementById('page-from').value.trim();
+      const toP = document.getElementById('page-to').value.trim();
+
+      try {
+        if (typeof docx === 'undefined') throw new Error('docx library not loaded');
+
+        const { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, WidthType, HeadingLevel } = docx;
+        const children = [
+          new Paragraph({
+            text: `[${subject}] ${title} - ${skillType}`,
+            heading: HeadingLevel.HEADING_1,
+            spacing: { after: 150 }
+          }),
+          new Paragraph({
+            children: [
+              new TextRun({ text: `교과서 범위: ${fromP}쪽 ~ ${toP}쪽  |  사용 스킬: ${skill.name}  |  생성일: ${new Date().toLocaleDateString('ko-KR')}`, size: 19, color: '475569' })
+            ],
+            spacing: { after: 300 }
+          })
+        ];
+
+        const makeRuns = (text, size = 21) => {
+          return String(text || '').split(/(\*\*.*?\*\*)/g).map(p => {
+            if (p.startsWith('**') && p.endsWith('**')) {
+              return new TextRun({ text: p.slice(2, -2), bold: true, size });
+            }
+            return new TextRun({ text: p, size });
+          });
+        };
+
+        let tableBuffer = [];
+        const flushDocxTable = () => {
+          if (!tableBuffer.length) return;
+          const parsed = tableBuffer.map(r => r.replace(/^\||\|$/g, '').split('|').map(c => c.trim()));
+          const isSep = (cells) => cells.every(c => /^:?-{2,}:?$/.test(c));
+          const rows = [];
+          const hasHeader = parsed.length >= 2 && isSep(parsed[1]);
+
+          parsed.forEach((cells, idx) => {
+            if (idx === 1 && hasHeader) return;
+            if (isSep(cells)) return;
+            const isHdr = idx === 0 && hasHeader;
+            rows.push(new TableRow({
+              tableHeader: isHdr,
+              children: cells.map(cell => new TableCell({
+                shading: isHdr ? { fill: 'EEF2FF' } : undefined,
+                children: [new Paragraph({ children: isHdr ? [new TextRun({ text: cell.replace(/\*\*/g, ''), bold: true, size: 19 })] : makeRuns(cell, 19) })]
+              }))
+            }));
+          });
+
+          if (rows.length) {
+            children.push(new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, rows }));
+            children.push(new Paragraph({ text: '', spacing: { after: 120 } }));
+          }
+          tableBuffer = [];
+        };
+
+        content.split('\n').forEach(line => {
+          const trimmed = line.trim();
+          if (/^\|.+\|$/.test(trimmed)) {
+            tableBuffer.push(trimmed);
+            return;
+          }
+          flushDocxTable();
+
+          if (!trimmed || /^-{3,}$/.test(trimmed)) return;
+
+          if (trimmed.startsWith('# ')) {
+            children.push(new Paragraph({ text: trimmed.slice(2), heading: HeadingLevel.HEADING_1, spacing: { before: 240, after: 120 } }));
+          } else if (trimmed.startsWith('## ')) {
+            children.push(new Paragraph({ text: trimmed.slice(3), heading: HeadingLevel.HEADING_2, spacing: { before: 200, after: 100 } }));
+          } else if (trimmed.startsWith('### ')) {
+            children.push(new Paragraph({ text: trimmed.slice(4), heading: HeadingLevel.HEADING_3, spacing: { before: 160, after: 80 } }));
+          } else {
+            const normalized = trimmed.replace(/^[-*]\s+/, '• ').replace(/^>\s+/, '');
+            children.push(new Paragraph({ children: makeRuns(normalized, 21), spacing: { after: 100 } }));
+          }
+        });
+        flushDocxTable();
+
+        const doc = new Document({ sections: [{ children }] });
+        const blob = await Packer.toBlob(doc);
+        triggerBlobDownload(blob, filename);
+        showToast(`${filename} 파일이 다운로드되었습니다.`, 'success');
+      } catch {
+        showToast('DOCX 변환 중 오류가 발생했습니다.', 'error');
+      }
+    }
+  </script>
+</body>
+</html>
